@@ -115,9 +115,9 @@ Players are classified into four skill tiers:
 ### Capture Points (Season 2 - replaces KOTH and airdrops)
 - **Set up**: stand on each spot and run `/cp set <name>` (8 points around the map).
 - **Each day**: `/cp startday` (or the banner in `/smp`) picks 5 of the 8 at random. Only 2 are open at once; when one is captured the next opens.
-- **Majority rule**: the team with the most players inside the 16 x 16 square zone makes progress. A tie for most = contested (frozen). Extra players don't speed it up.
-- **Capturing**: hold it for 12 minutes. A boss bar shows who's capturing each point and the time left; when it's done the point has been captured by that team.
-- **Stealing**: if another team gets the majority, the old team's progress drains (2x speed), then the new team starts from zero.
+- **Majority rule**: the team with the most players inside the 16 x 16 square zone holds the point. Extra players don't speed it up.
+- **One timer that only goes up**: the 12-minute timer starts the first time a team holds the point and never drains or resets, even when the zone is empty or tied. A boss bar shows who holds each point and the time left. Whoever holds it at 12:00 captures it.
+- **Taking over**: if another team gets the most players inside, they take the point and the timer carries on from where it was. If it's tied at 12:00, it goes to overtime until one team has the most players.
 - **Reward**: +75 credits to the capturing team's captain. `/cp list`, `/cp open <name>`, `/cp stopday`, `/cp remove <name>`.
 
 ### Lockout Bingo (5x5 Board)

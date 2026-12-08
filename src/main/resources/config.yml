@@ -1,4 +1,4 @@
-config-version: 8
+config-version: 9
 
 starting-draft-credits: 300
 starting-game-credits: 100
@@ -76,10 +76,11 @@ web-server:
 capture-points:
   reward: 75                 # credits to the capturing team's captain
   size: 16                   # zone is a size x size square (16 x 16 blocks) centred on the point
-  capture-seconds: 720       # hold the majority for 12 minutes to capture
+  capture-seconds: 720       # one 12-minute timer: it starts when a team first takes the point and never goes back down
   per-day: 5                 # points opened per day (picked at random from the saved ones)
   max-active: 2              # how many can be open at the same time
-  steal-drain-speed: 2       # how fast another team drains your progress when they have the majority
+  pause-when-empty: false    # true = the timer stops while nobody is in the zone
+  pause-when-contested: false # true = the timer stops while two teams are tied for the most players
 
 # Team Deathmatch (/ffa or /tdm)
 ffa:

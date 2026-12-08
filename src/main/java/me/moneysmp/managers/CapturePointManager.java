@@ -18,11 +18,14 @@ import java.util.*;
  * - Up to 8 fixed points are saved with /cp set <name>.
  * - /cp startday picks 5 at random (capture-points.per-day). Only 2 are open at once (max-active);
  *   when one is captured the next one opens, until the day's points are all done.
- * - The team with the MOST players inside the zone makes progress. A tie for most = contested (frozen).
- *   Extra players don't speed it up.
- * - One continuous 12-minute capture inside a 16x16 square zone.
- * - If another team takes the majority, the old team's progress drains (2x speed). Once it hits 0 the new
- *   team starts its own progress from 0. Nobody inside = frozen.
+ * - One 12-minute timer inside a 16x16 square zone. It starts the first time a team has the most players inside,
+ *   and from then on it only counts UP - it never drains or resets.
+ * - The team with the MOST players inside is the holder. If another team takes the majority, they take over
+ *   the point and the timer carries on from where it was.
+ * - Nobody inside or a tie keeps the timer running for the current holder (pause-when-empty /
+ *   pause-when-contested can freeze it instead).
+ * - When the timer reaches 12:00 the holder captures it. If it's tied at that moment it goes to OVERTIME
+ *   until one team has the most players.
  * - Completing the capture pays capture-points.reward (75) to the team captain and opens the next point.
  */
 public class CapturePointManager {
@@ -60,7 +63,8 @@ public class CapturePointManager {
     private int reward() { return plugin.getConfig().getInt("capture-points.reward", 75); }
     private int perDay() { return Math.max(1, plugin.getConfig().getInt("capture-points.per-day", 5)); }
     private int maxActive() { return Math.max(1, plugin.getConfig().getInt("capture-points.max-active", 2)); }
-    private int drainSpeed() { return Math.max(1, plugin.getConfig().getInt("capture-points.steal-drain-speed", 2)); }
+    private boolean pauseWhenEmpty() { return plugin.getConfig().getBoolean("capture-points.pause-when-empty", false); }
+    private boolean pauseWhenContested() { return plugin.getConfig().getBoolean("capture-points.pause-when-contested", false); }
 
     public boolean isRunning() { return !active.isEmpty(); }
 
@@ -188,29 +192,28 @@ public class CapturePointManager {
             else if (e.getValue() == best) tie = true;
         }
         p.contested = tie && best > 0;
-        if (leader == null || p.contested) { updateBar(p); return; }   // empty or tied: frozen
+        boolean empty = best == 0;
+        boolean single = leader != null && !p.contested;   // exactly one team has the most players
 
-        if (p.owner == null || p.progress == 0) {
-            if (!leader.equals(p.owner)) {
-                p.owner = leader;
-                Team t = teamManager.getTeamByName(leader);
-                if (t != null) Bukkit.broadcastMessage("§b[Capture] " + t.getColorCode() + t.getName() + " §7is taking §f" + pretty(p.name) + "§7!");
+        // A team with the majority becomes the holder. The timer is NOT reset - they carry on from here.
+        if (single && !leader.equals(p.owner)) {
+            Team neu = teamManager.getTeamByName(leader);
+            Team old = p.owner == null ? null : teamManager.getTeamByName(p.owner);
+            if (neu != null) {
+                if (old == null) Bukkit.broadcastMessage("§b[Capture] " + neu.getColorCode() + neu.getName() + " §7started capturing §f" + pretty(p.name) + "§7!");
+                else Bukkit.broadcastMessage("§b[Capture] " + neu.getColorCode() + neu.getName() + " §7took §f" + pretty(p.name) + " §7from "
+                        + old.getColorCode() + old.getName() + " §7with §e" + fmt(Math.max(0, total() - p.progress)) + " §7left!");
             }
+            p.owner = leader;
         }
-        if (leader.equals(p.owner)) {
-            p.progress++;
-            if (p.progress >= total()) { captured(p); return; }
-        } else {
-            // Another team has the majority: drain the current owner's progress, then they start from zero.
-            p.progress = Math.max(0, p.progress - drainSpeed());
-            if (p.progress == 0) {
-                Team old = teamManager.getTeamByName(p.owner);
-                Team neu = teamManager.getTeamByName(leader);
-                if (old != null && neu != null) Bukkit.broadcastMessage("§b[Capture] " + neu.getColorCode() + neu.getName()
-                        + " §7knocked " + old.getColorCode() + old.getName() + " §7off §f" + pretty(p.name) + "§7!");
-                p.owner = leader;
-            }
-        }
+        if (p.owner == null) { updateBar(p); return; }   // nobody has started it yet
+
+        // Once started, the timer only goes up.
+        boolean paused = (empty && pauseWhenEmpty()) || (p.contested && pauseWhenContested());
+        if (!paused && p.progress < total()) p.progress++;
+
+        // Time's up: the holder captures it, unless it's tied right now (overtime until someone has the most).
+        if (p.progress >= total() && !p.contested) { captured(p); return; }
         updateBar(p);
     }
 
@@ -244,11 +247,11 @@ public class CapturePointManager {
             prog = 0;
             p.bar.setColor(BarColor.WHITE);
         } else {
-            int left = total() - p.progress;
+            int left = Math.max(0, total() - p.progress);
             prog = p.progress / (double) total();
             title = "§f⚑ " + pretty(p.name) + " " + where + " §8| " + t.getColorCode() + t.getName() + " "
-                    + "§6CAPTURING" + " §f" + fmt(left)
-                    + (p.contested ? " §c§lCONTESTED" : "");
+                    + (left == 0 ? "§c§lOVERTIME §7- break the tie!" : "§6CAPTURING §f" + fmt(left))
+                    + (p.contested && left > 0 ? " §c§lCONTESTED" : "");
             p.bar.setColor(barColor(t.getName()));
         }
         p.bar.setTitle(title);

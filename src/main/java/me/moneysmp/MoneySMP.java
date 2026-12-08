@@ -437,6 +437,14 @@ public class MoneySMP extends JavaPlugin {
             saveConfig();
             getLogger().info("Updated config.yml: capture points are one 12-minute capture in a 16x16 square.");
         }
+        if (getConfig().getInt("config-version", 1) < 9) {
+            // Capture points: the timer only counts up now, so the steal/drain setting is gone.
+            // Only that one old setting is removed; every other value is left as it is.
+            getConfig().set("capture-points.steal-drain-speed", null);
+            getConfig().set("config-version", 9);
+            saveConfig();
+            getLogger().info("Updated config.yml: capture point timers no longer drain (steal-drain-speed removed).");
+        }
         // The website moved from willy-money-smp-web to polar-money-smp-web (the old address is gone).
         // Only the exact old address is replaced; a custom website-url is left alone.
         String websiteUrl = getConfig().getString("website-url", "").trim();

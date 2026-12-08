@@ -10,6 +10,15 @@ Check which version a server is running with `/smp version` (it's also shown in 
 
 ---
 
+## 3.9.0 (2026-12-08)
+
+- **Capture point timers only count up now.** The 12-minute timer starts when a team first has the most players in the zone, and it never drains or resets.
+- **Taking over carries on the timer.** If another team gets the most players in the zone, they become the holder and the timer keeps going from where it was. Chat says who took it and how much time was left.
+- The timer keeps running when the zone is empty or tied. Whoever holds the point when it hits 12:00 captures it.
+- If it's tied at 12:00, the point goes into **OVERTIME** until one team has the most players.
+- Two new settings, both off by default: `pause-when-empty` and `pause-when-contested` in `config.yml`. Set either to `true` to freeze the timer in that case.
+- The old `steal-drain-speed` setting is removed from `config.yml` automatically. Nothing else in your config or saved data changes.
+
 ## 3.8.0 (2026-11-27)
 
 - **The website sync can use your ntfy account.** Put your ntfy access token in `config.yml` under `web-sync.ntfy-token`, then run `/smp reload`. Updates then count against your account's limit (Pro: 20,000 a day) instead of the free 250 a day per server IP. Going over the free limit is what caused the "HTTP 429 (rate limited)" errors.
