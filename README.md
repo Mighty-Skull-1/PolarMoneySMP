@@ -141,7 +141,8 @@ To ensure competitive tournament balance and eliminate instant-escape teleportat
 ### Capture Points (Season 2 - replaces KOTH and airdrops)
 - **Set up**: stand on each spot and run `/cp set <name>` (8 points around the map).
 - **Each day**: `/cp startday` (or the banner in `/smp`) picks 5 of the 8 at random. Only 2 are open at once; when one is captured the next opens.
-- **Majority rule**: the team with the most players inside the 16 x 16 square zone holds the point. Extra players don't speed it up.
+- **Majority rule**: the team with the most players inside the 16 x 16 square zone holds the point.
+- **More players = faster**: each extra teammate inside adds 50% speed, up to 3x (1 player 12 min, 2 players 8 min, 3 players 6 min, 5+ players 4 min).
 - **One timer that only goes up**: the 12-minute timer starts the first time a team holds the point and never drains or resets, even when the zone is empty or tied. A boss bar shows who holds each point and the time left. Whoever holds it at 12:00 captures it.
 - **Taking over**: if another team gets the most players inside, they take the point and the timer carries on from where it was. If it's tied at 12:00, it goes to overtime until one team has the most players.
 - **Reward**: +75 credits to the capturing team's captain. `/cp list`, `/cp open <name>`, `/cp stopday`, `/cp remove <name>`.

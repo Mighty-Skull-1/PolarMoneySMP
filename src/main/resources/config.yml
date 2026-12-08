@@ -79,6 +79,8 @@ capture-points:
   capture-seconds: 720       # one 12-minute timer: it starts when a team first takes the point and never goes back down
   per-day: 5                 # points opened per day (picked at random from the saved ones)
   max-active: 2              # how many can be open at the same time
+  speed-per-extra-player: 0.5 # each extra teammate in the zone adds 50% speed (2 players = 8 min, 3 = 6 min)
+  max-speed: 3.0             # fastest it can go (3.0 = 3x, so 4 minutes)
   pause-when-empty: false    # true = the timer stops while nobody is in the zone
   pause-when-contested: false # true = the timer stops while two teams are tied for the most players
 

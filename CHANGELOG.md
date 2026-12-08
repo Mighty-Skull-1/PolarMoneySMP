@@ -14,6 +14,7 @@ Check which version a server is running with `/smp version` (it's also shown in 
 
 - **Capture point timers only count up now.** The 12-minute timer starts when a team first has the most players in the zone, and it never drains or resets.
 - **Taking over carries on the timer.** If another team gets the most players in the zone, they become the holder and the timer keeps going from where it was. Chat says who took it and how much time was left.
+- **More players = faster.** Each extra teammate in the zone adds 50% speed, up to 3x. With 1 player it takes 12 minutes, 2 players 8 minutes, 3 players 6 minutes, and 5 or more 4 minutes. The boss bar shows the speed, like ⚡x2. Change it with `speed-per-extra-player` and `max-speed` in `config.yml`.
 - The timer keeps running when the zone is empty or tied. Whoever holds the point when it hits 12:00 captures it.
 - If it's tied at 12:00, the point goes into **OVERTIME** until one team has the most players.
 - Two new settings, both off by default: `pause-when-empty` and `pause-when-contested` in `config.yml`. Set either to `true` to freeze the timer in that case.
