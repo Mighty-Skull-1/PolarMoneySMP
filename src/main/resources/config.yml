@@ -90,3 +90,18 @@ ffa:
   bounty-bonus: 20            # killing someone from the glowing bounty tier pays this much more on top
   bounty-rotate-seconds: 240  # bounty tier changes every 4 minutes
   bounty-order: [CAPTAIN, D, A, C, B]
+
+# Gladiator fights (/gladiator): S tier only fights S tier, A to D can be mixed, 1v1 up to 4v4.
+# The winning team's captain is paid by the highest tier on the losing side.
+gladiator:
+  reward-s: 40
+  reward-a: 30
+  reward-b: 25
+  reward-c: 20
+  reward-d: 15
+  reward-per-extra-player: 15  # added for each extra player per side (2v2 = +15, 3v3 = +30, 4v4 = +45)
+  countdown-seconds: 10
+  max-minutes: 5               # then most fighters standing wins, then most health
+  arena-radius: 40             # fighters further than this from the middle are put back
+  return-protection-seconds: 5 # can't be hurt for this long after going back
+  # The two sides are saved here by /gladiator set a and /gladiator set b

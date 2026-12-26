@@ -73,6 +73,19 @@ public class MoneySMPTabCompleter implements TabCompleter {
                     && org.bukkit.Bukkit.getPluginManager().getPlugin("WillyMoneySMP") instanceof me.moneysmp.MoneySMP smp && smp.getCapturePointManager() != null) {
                 candidates.addAll(smp.getCapturePointManager().pointNames());
             }
+        } else if (command.getName().equalsIgnoreCase("gladiator")) {
+            if (args.length == 1) {
+                candidates.addAll(Arrays.asList("fight", "random", "set", "out", "stop", "status"));
+            } else if (args[0].equalsIgnoreCase("set") && args.length == 2) {
+                candidates.addAll(Arrays.asList("a", "b"));
+            } else if (args[0].equalsIgnoreCase("random")) {
+                candidates.addAll(args.length == 2 ? Arrays.asList("1v1", "2v2", "3v3", "4v4") : args.length == 3 ? List.of("s") : List.of());
+            } else if (args[0].equalsIgnoreCase("fight") || (args[0].equalsIgnoreCase("out") && args.length == 2)) {
+                List<String> used = Arrays.asList(args).subList(1, args.length - 1);
+                for (Player p : Bukkit.getOnlinePlayers())
+                    if (teamManager.getTeamByPlayer(p.getUniqueId()) != null && !used.contains(p.getName())) candidates.add(p.getName());
+                if (args[0].equalsIgnoreCase("fight") && args.length > 2 && !used.contains("vs")) candidates.add("vs");
+            }
         } else if (command.getName().equalsIgnoreCase("ffa")) {
             if (args.length == 1) {
                 candidates.addAll(Arrays.asList("start", "status", "out", "end", "stop"));

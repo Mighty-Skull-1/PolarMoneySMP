@@ -26,6 +26,11 @@ public class FfaCommand implements CommandExecutor {
                     sender.sendMessage("§cThe draft is still running - finish it before the final fight.");
                     return true;
                 }
+                if (Bukkit.getPluginManager().getPlugin("WillyMoneySMP") instanceof me.moneysmp.MoneySMP smp
+                        && smp.getGladiatorManager() != null && smp.getGladiatorManager().isRunning()) {
+                    sender.sendMessage("§cA gladiator fight is running. Wait for it to end or use /gladiator stop.");
+                    return true;
+                }
                 // The Team Deathmatch is the final fight: switch to the Finale phase (PvP on).
                 me.moneysmp.models.SMPPhase before = phaseManager.getCurrentPhase();
                 phaseManager.setPhaseSilently(me.moneysmp.models.SMPPhase.FINALE);

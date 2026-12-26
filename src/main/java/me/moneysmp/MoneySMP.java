@@ -28,6 +28,7 @@ public class MoneySMP extends JavaPlugin {
     private EliminationManager eliminationManager;
     private me.moneysmp.managers.FfaManager ffaManager;
     private me.moneysmp.managers.CapturePointManager capturePointManager;
+    private me.moneysmp.managers.GladiatorManager gladiatorManager;
     private DataManager dataManager;
     private BannedItemManager bannedItemManager;
     private SMPGuiManager smpGuiManager;
@@ -61,6 +62,7 @@ public class MoneySMP extends JavaPlugin {
         this.eventManager = new EventManager(this, teamManager, creditManager);
         this.ffaManager = new me.moneysmp.managers.FfaManager(this, teamManager, creditManager);
         this.capturePointManager = new me.moneysmp.managers.CapturePointManager(this, teamManager, creditManager);
+        this.gladiatorManager = new me.moneysmp.managers.GladiatorManager(this, teamManager, creditManager, tierManager);
         this.displayManager = new DisplayManager(this, teamManager, creditManager, tierManager, phaseManager);
         this.smpGuiManager = new SMPGuiManager(this, phaseManager, eventManager, teamManager, eliminationManager, dataManager, bannedItemManager);
         this.webServerManager = new me.moneysmp.web.WebServerManager(this, teamManager, creditManager, tierManager,
@@ -104,6 +106,9 @@ public class MoneySMP extends JavaPlugin {
         getCommand("ffa").setExecutor(new me.moneysmp.commands.FfaCommand(ffaManager, phaseManager));
         getCommand("ffa").setTabCompleter(tabCompleter);
 
+        getCommand("gladiator").setExecutor(new me.moneysmp.commands.GladiatorCommand(gladiatorManager));
+        getCommand("gladiator").setTabCompleter(tabCompleter);
+
         getCommand("bingo").setExecutor(new BingoCommand(eventManager));
         getCommand("bingo").setTabCompleter(tabCompleter);
 
@@ -124,6 +129,7 @@ public class MoneySMP extends JavaPlugin {
         // --- Listeners Registration ---
         getServer().getPluginManager().registerEvents(new KillEventListener(
                 this, teamManager, creditManager, tierManager, phaseManager, eventManager, eliminationManager, smpGuiManager), this);
+        getServer().getPluginManager().registerEvents(new me.moneysmp.listeners.GladiatorListener(gladiatorManager), this);
         getServer().getPluginManager().registerEvents(new BingoEventListener(this, eventManager), this);
         getServer().getPluginManager().registerEvents(new me.moneysmp.listeners.DraftItemListener(this, draftManager), this);
         getServer().getPluginManager().registerEvents(new BannedItemListener(bannedItemManager), this);
@@ -152,6 +158,7 @@ public class MoneySMP extends JavaPlugin {
     @Override
     public void onDisable() {
         // Reload-safe shutdown: every step is guarded so one problem can never stop the data from being saved.
+        safely("stop gladiator fight", () -> { if (gladiatorManager != null) gladiatorManager.stop(true); }); // before saving, so everyone's way back is saved
         safely("save running events", this::saveEventState);
         safely("hide capture point bars", () -> { if (capturePointManager != null) capturePointManager.hideBars(); });
         safely("stop Team Deathmatch", () -> { if (ffaManager != null) ffaManager.stop(); });
@@ -172,6 +179,7 @@ public class MoneySMP extends JavaPlugin {
         org.bukkit.configuration.file.YamlConfiguration y = new org.bukkit.configuration.file.YamlConfiguration();
         if (eventManager != null) eventManager.saveState(y.createSection("bingo"));
         if (capturePointManager != null) capturePointManager.saveState(y.createSection("capture"));
+        if (gladiatorManager != null) gladiatorManager.saveState(y.createSection("gladiator"));
         // Refuses if events-state.yml couldn't be read at startup (so it's never overwritten).
         me.moneysmp.util.DataSafety.saveAtomically(this, y, new java.io.File(getDataFolder(), "events-state.yml"));
     }
@@ -183,6 +191,7 @@ public class MoneySMP extends JavaPlugin {
         if (y == null) return; // unreadable: keep the file as it is (admins have been warned)
         safely("restore bingo", () -> eventManager.loadState(y.getConfigurationSection("bingo")));
         safely("restore capture points", () -> capturePointManager.loadState(y.getConfigurationSection("capture")));
+        safely("restore gladiator", () -> gladiatorManager.loadState(y.getConfigurationSection("gladiator")));
         f.delete();
     }
 
@@ -233,6 +242,7 @@ public class MoneySMP extends JavaPlugin {
     public me.moneysmp.managers.FfaManager getFfaManager() { return ffaManager; }
     public TierManager getTierManager() { return tierManager; }
     public me.moneysmp.managers.CapturePointManager getCapturePointManager() { return capturePointManager; }
+    public me.moneysmp.managers.GladiatorManager getGladiatorManager() { return gladiatorManager; }
     public SMPGuiManager getSmpGuiManager() { return smpGuiManager; }
     public BannedItemManager getBannedItemManager() { return bannedItemManager; }
     public StatsManager getStatsManager() { return statsManager; }
@@ -248,6 +258,7 @@ public class MoneySMP extends JavaPlugin {
             eventManager.stopBingo(false);
         }
         if (capturePointManager != null) capturePointManager.stopDay(false);
+        if (gladiatorManager != null) gladiatorManager.clearAll();
 
         // 2. Reset player gamemodes, health, hunger, inventories, and teleport to world spawn
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -336,7 +347,7 @@ public class MoneySMP extends JavaPlugin {
     }
 
     /** Max-health attribute that works on Paper 1.21.1 ("generic.max_health") and 1.21.3+ ("max_health"). */
-    private static org.bukkit.attribute.AttributeInstance maxHealthAttribute(Player player) {
+    public static org.bukkit.attribute.AttributeInstance maxHealthAttribute(Player player) {
         for (String key : new String[]{"max_health", "generic.max_health"}) {
             try {
                 Attribute attr = org.bukkit.Registry.ATTRIBUTE.get(org.bukkit.NamespacedKey.minecraft(key));

@@ -10,6 +10,15 @@ Check which version a server is running with `/smp version` (it's also shown in 
 
 ---
 
+## 3.10.0 (2026-12-26)
+
+- **New event: Gladiator.** Arena fights for credits, 1v1 up to 4v4, with `/gladiator` (or `/glad`). S tier only fights S tier, and A to D can be mixed.
+- Pick the fighters yourself with `/gladiator fight <player> vs <player>`, or let the plugin pick with `/gladiator random <1v1|2v2|3v3|4v4> [s]`. Random picks give everyone a turn before anyone goes twice.
+- Set the arena once with `/gladiator set a` and `/gladiator set b`.
+- The winning team's captain is paid by the highest tier they beat: S 40, A 30, B 25, C 20, D 15, plus 15 for each extra player per side.
+- Losing a fight never drops items. Everyone goes back to where they were, even if they logged out or the server restarted.
+- New `gladiator` settings are added to your `config.yml` automatically. No existing settings or saved data change.
+
 ## 3.9.0 (2026-12-08)
 
 - **Capture point timers only count up now.** The 12-minute timer starts when a team first has the most players in the zone, and it never drains or resets.

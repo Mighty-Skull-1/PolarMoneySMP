@@ -64,6 +64,15 @@ public class KillEventListener implements Listener {
 
         if (attacker == null || attacker.equals(victim)) return;
 
+        // Gladiator fights have their own rules (and work in any phase).
+        if (plugin instanceof me.moneysmp.MoneySMP smpG && smpG.getGladiatorManager() != null) {
+            Boolean ok = smpG.getGladiatorManager().hitAllowed(attacker.getUniqueId(), victim.getUniqueId());
+            if (ok != null) {
+                if (!ok) event.setCancelled(true);
+                return;
+            }
+        }
+
         // GRACE PERIOD BLOCK
         if (!phaseManager.isPvPAllowed()) {
             event.setCancelled(true);
@@ -83,6 +92,7 @@ public class KillEventListener implements Listener {
 
     @EventHandler
     public void onPlayerKill(PlayerDeathEvent event) {
+        if (event.isCancelled()) return; // a gladiator knock-out, not a real death
         Player victim = event.getEntity();
         Player killer = victim.getKiller();
 

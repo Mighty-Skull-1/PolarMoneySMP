@@ -138,6 +138,17 @@ To ensure competitive tournament balance and eliminate instant-escape teleportat
 
 ## 🎯 Live Tournament Events
 
+### Gladiator (`/gladiator` or `/glad`)
+- **Arena fights for credits**, 1v1 up to 4v4. S tier (captains) only fights S tier. A, B, C and D can be mixed.
+- A to D sides are one team each. An S tier 2v2 has two captains from different teams on each side, and both winning teams are paid.
+- **Set up once**: stand on each side of the arena and run `/gladiator set a` and `/gladiator set b`.
+- **You pick**: `/gladiator fight <player> vs <player>` (add more names for bigger fights).
+- **Random**: `/gladiator random 1v1` up to `4v4`, or `/gladiator random 1v1 s` / `2v2 s` for S tier. Players with the fewest fights go first.
+- **Reward** (paid to the winning team's captain): by the highest tier on the losing side, S 40, A 30, B 25, C 20, D 15, plus 15 for each extra player per side. No kill credits are paid during a fight.
+- **Gear**: players use their own. Everyone starts on full health and food with no potion effects. Losers keep all their items, and everyone goes back to where they were, safe for 5 seconds.
+- Fights last up to 5 minutes. Then most players standing wins, then most health. Logging out loses.
+- Works in every phase. Can't run at the same time as the Team Deathmatch. `/gladiator out <player>` takes someone out, `/gladiator stop` calls it off with no credits. Settings are under `gladiator` in config.yml.
+
 ### Capture Points (Season 2 - replaces KOTH and airdrops)
 - **Set up**: stand on each spot and run `/cp set <name>` (8 points around the map).
 - **Each day**: `/cp startday` (or the banner in `/smp`) picks 5 of the 8 at random. Only 2 are open at once; when one is captured the next opens.
@@ -260,6 +271,7 @@ Ops can do everything an Owner can.
 | `/credits set <player> <amt> [game\|draft]` | — | Set a player's credit balance. |
 | `/credits balance <player>` | — | Check credit balances of a player. |
 | `/team sub <old> <new>` | — | Sub a player out (works while they're offline, and the new player can be someone who has never joined). The new player gets their team, tier, credits, kills and deaths (and captain + purse if they were captain). Saves instantly. |
+| `/gladiator fight <a> vs <b>` | `/glad` | Gladiator arena fight (also `random`, `set a`, `set b`, `out`, `stop`, `status`). |
 | `/ffa start` | — | Team Deathmatch: last team standing wins, bounty tier glows (also `status`, `out <player>`, `end`, `stop`). |
 | `/freefall start [minutes] [size]` | — | Finale: shrink the world border (also `center`, `status`, `stop`, `end`, `reset`). |
 | `/bingo start` / `/bingo stop` | — | Start or stop the Lockout Bingo event. |

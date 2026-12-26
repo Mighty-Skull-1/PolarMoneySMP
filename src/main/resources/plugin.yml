@@ -1,5 +1,5 @@
 name: WillyMoneySMP
-version: 3.9.0
+version: 3.10.0
 main: me.moneysmp.MoneySMP
 api-version: 1.20
 authors: [Mighty]
@@ -40,6 +40,10 @@ commands:
   ffa:
     description: "FINAL FIGHT - Team Deathmatch: last team standing wins, bounty tier glows, then the tournament winner is crowned (start, status, out, end, stop)"
     aliases: [tdm, deathmatch]
+    permission: moneysmp.admin
+  gladiator:
+    description: "Gladiator arena fights: S vs S, or A to D mixed, 1v1 to 4v4 (set, fight, random, out, stop, status)"
+    aliases: [glad, gladiators]
     permission: moneysmp.admin
   bingo:
     description: Open the interactive 5x5 Lockout Bingo board GUI
