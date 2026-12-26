@@ -10,6 +10,18 @@ Check which version a server is running with `/smp version` (it's also shown in 
 
 ---
 
+## 3.11.0 (2026-12-26)
+
+- **New: temp subs.** When someone can't play for a day, use `/team tempsub <player away> <sub>`. The sub takes their exact spot (team, tier, credits, kills and deaths, plus captain and purse if they're the captain), and the player gets it back **by themselves** when the day ends, with everything the sub earned.
+- "Today" ends at 06:00 CET the next morning, so a late night still counts. You can also give a time: `2d` (today and tomorrow), `3h`, `90m`, or `manual` (until you end it).
+- `/team tempsub end <player>` brings them back early. `/team tempsub list` shows who is filling in for who.
+- Works when either player is offline, and survives restarts. If the server is off when the time is up, the swap back happens when it starts. It waits for a Team Deathmatch or gladiator fight to finish.
+- Players are told when they join if someone is in their spot, or who they're filling in for.
+- Tab complete for subs now offers players with the Sub rank, even when they're offline.
+- `/team sub` can't be used during a gladiator fight any more (it already couldn't during the Team Deathmatch).
+- `/team remove` warns you first if the player is a temp sub.
+- New `temp-sub` settings (`day-ends-at` and `timezone`) are added to your `config.yml` automatically. Temp subs are saved in `data.yml` under a new `temp-subs` field. No existing settings or saved data change.
+
 ## 3.10.1 (2026-12-26)
 
 - **Fixed: a `data.yml` you put in yourself was wiped when the server restarted.** The plugin saved its own (empty) data over it as the server stopped. It now notices when the file was changed by hand and never saves over it.

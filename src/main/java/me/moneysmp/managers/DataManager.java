@@ -27,6 +27,7 @@ public class DataManager {
 
     private final File dataFile;
     private FileConfiguration dataConfig;
+    private final SubManager subManager;
 
     /** data.yml existed but couldn't be read: we NEVER save over it (that would wipe the tournament). */
     private boolean loadFailed = false;
@@ -47,11 +48,12 @@ public class DataManager {
 
     /** Top-level keys this version reads and writes. Anything else in data.yml is kept exactly as it is. */
     private static final java.util.Set<String> MANAGED_KEYS = java.util.Set.of(
-            "phase", "tiers", "draft-credits", "game-credits", "teams", "eliminated", "kills", "deaths", "names", "ranks");
+            "phase", "tiers", "draft-credits", "game-credits", "teams", "eliminated", "kills", "deaths", "names", "ranks", "temp-subs");
 
     public DataManager(JavaPlugin plugin, TeamManager teamManager, CreditManager creditManager,
                        TierManager tierManager, PhaseManager phaseManager, EliminationManager eliminationManager,
-                       StatsManager statsManager, RankManager rankManager) {
+                       StatsManager statsManager, RankManager rankManager, SubManager subManager) {
+        this.subManager = subManager;
         this.rankManager = rankManager;
         this.plugin = plugin;
         this.teamManager = teamManager;
@@ -190,6 +192,9 @@ public class DataManager {
             }
         }
 
+        // Load temp subs (who is filling in for who, and until when)
+        if (subManager != null) subManager.loadFrom(dataConfig);
+
         hadTeamsOnLoad = !teamManager.getTeams().isEmpty();
     }
 
@@ -298,6 +303,9 @@ public class DataManager {
                 out.set("ranks." + entry.getKey().toString(), entry.getValue().name());
             }
         }
+
+        // Save temp subs
+        if (subManager != null) subManager.saveTo(out);
 
         return out;
     }

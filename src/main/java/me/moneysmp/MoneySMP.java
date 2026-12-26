@@ -34,6 +34,7 @@ public class MoneySMP extends JavaPlugin {
     private SMPGuiManager smpGuiManager;
     private StatsManager statsManager;
     private me.moneysmp.managers.RankManager rankManager;
+    private me.moneysmp.managers.SubManager subManager;
     private me.moneysmp.web.WebServerManager webServerManager;
 
     @Override
@@ -56,7 +57,8 @@ public class MoneySMP extends JavaPlugin {
         this.bannedItemManager = new BannedItemManager(this);
         this.statsManager = new StatsManager();
         this.rankManager = new me.moneysmp.managers.RankManager(this);
-        this.dataManager = new DataManager(this, teamManager, creditManager, tierManager, phaseManager, eliminationManager, statsManager, rankManager);
+        this.subManager = new me.moneysmp.managers.SubManager(this, teamManager, creditManager, tierManager, eliminationManager, statsManager);
+        this.dataManager = new DataManager(this, teamManager, creditManager, tierManager, phaseManager, eliminationManager, statsManager, rankManager, subManager);
 
         this.draftManager = new DraftManager(this, teamManager, creditManager, tierManager);
         this.eventManager = new EventManager(this, teamManager, creditManager);
@@ -72,12 +74,13 @@ public class MoneySMP extends JavaPlugin {
 
         MoneySMPTabCompleter tabCompleter = new MoneySMPTabCompleter(tierManager, teamManager, eventManager, bannedItemManager);
         tabCompleter.setDraftManager(draftManager);
+        tabCompleter.setSubs(subManager, rankManager);
 
         // --- Commands Registration ---
         getCommand("smp").setExecutor(new SMPCommand(this, phaseManager, eventManager, dataManager, smpGuiManager));
         getCommand("smp").setTabCompleter(tabCompleter);
 
-        getCommand("team").setExecutor(new TeamCommand(this, teamManager, creditManager, tierManager, eliminationManager));
+        getCommand("team").setExecutor(new TeamCommand(this, teamManager, creditManager, tierManager, eliminationManager, subManager));
         getCommand("team").setTabCompleter(tabCompleter);
 
         getCommand("tier").setExecutor(new TierCommand(this, tierManager));
@@ -134,6 +137,7 @@ public class MoneySMP extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new me.moneysmp.listeners.DraftItemListener(this, draftManager), this);
         getServer().getPluginManager().registerEvents(new BannedItemListener(bannedItemManager), this);
         getServer().getPluginManager().registerEvents(new me.moneysmp.listeners.RankListener(rankManager), this);
+        getServer().getPluginManager().registerEvents(new me.moneysmp.listeners.SubListener(subManager), this);
         getServer().getPluginManager().registerEvents(me.moneysmp.util.DataSafety.joinWarnings(), this);
 
         // --- Schedulers ---
@@ -142,6 +146,9 @@ public class MoneySMP extends JavaPlugin {
         int autoSaveMinutes = getConfig().getInt("auto-save-interval-minutes", 5);
         long autoSaveTicks = Math.max(1, autoSaveMinutes) * 60L * 20L;
         Bukkit.getScheduler().runTaskTimer(this, () -> dataManager.saveData(), autoSaveTicks, autoSaveTicks);
+
+        // Temp subs: bring the first player back when the time is up (or on start, if it passed while the server was off).
+        Bukkit.getScheduler().runTaskTimer(this, () -> subManager.tick(), 100L, 200L);
 
         // If data.yml is uploaded or edited while the server is running, load it instead of saving over it.
         dataManager.setAfterEdit(this::afterDataEdit);
@@ -261,6 +268,7 @@ public class MoneySMP extends JavaPlugin {
     public StatsManager getStatsManager() { return statsManager; }
     public DisplayManager getDisplayManager() { return displayManager; }
     public me.moneysmp.managers.RankManager getRankManager() { return rankManager; }
+    public me.moneysmp.managers.SubManager getSubManager() { return subManager; }
 
     public void resetTournament(CommandSender sender) {
         // 1. Stop any ongoing draft auction or events
@@ -309,6 +317,7 @@ public class MoneySMP extends JavaPlugin {
         }
 
         // 4. Disband all teams
+        if (subManager != null) subManager.clear();
         if (teamManager != null) {
             teamManager.clearAllTeams();
         }

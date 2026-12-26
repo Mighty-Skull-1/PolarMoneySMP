@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 public class MoneySMPTabCompleter implements TabCompleter {
     private final TierManager tierManager;
@@ -26,6 +27,14 @@ public class MoneySMPTabCompleter implements TabCompleter {
 
     /** Lets /bid tab-complete the next valid bid amount. */
     public void setDraftManager(me.moneysmp.managers.DraftManager draftManager) { this.draftManager = draftManager; }
+
+    private me.moneysmp.managers.SubManager subs;
+    private me.moneysmp.managers.RankManager ranks;
+
+    public void setSubs(me.moneysmp.managers.SubManager subs, me.moneysmp.managers.RankManager ranks) {
+        this.subs = subs;
+        this.ranks = ranks;
+    }
 
     public MoneySMPTabCompleter(TierManager tierManager, TeamManager teamManager, EventManager eventManager,
                                 me.moneysmp.managers.BannedItemManager bannedItemManager) {
@@ -145,18 +154,31 @@ public class MoneySMPTabCompleter implements TabCompleter {
             if (args.length == 1) {
                 candidates.addAll(Arrays.asList("list", "info", "rename"));
                 if (sender.hasPermission("moneysmp.admin")) {
-                    candidates.addAll(Arrays.asList("create", "remove", "disband", "sub"));
+                    candidates.addAll(Arrays.asList("create", "remove", "disband", "sub", "tempsub"));
                 }
-            } else if (args.length == 2 && args[0].equalsIgnoreCase("sub")) {
+            } else if (args.length == 3 && args[0].equalsIgnoreCase("tempsub") && args[1].equalsIgnoreCase("end")) {
+                if (subs != null) for (me.moneysmp.managers.SubManager.TempSub t : subs.all()) {
+                    candidates.add(me.moneysmp.util.PlayerNames.getOrShort(t.original()));
+                    candidates.add(me.moneysmp.util.PlayerNames.getOrShort(t.sub()));
+                }
+            } else if (args.length == 4 && args[0].equalsIgnoreCase("tempsub") && !args[1].equalsIgnoreCase("end")) {
+                candidates.addAll(Arrays.asList("today", "2d", "3h", "manual"));
+            } else if (args.length == 2 && (args[0].equalsIgnoreCase("sub") || args[0].equalsIgnoreCase("tempsub"))) {
+                if (args[0].equalsIgnoreCase("tempsub")) candidates.addAll(Arrays.asList("end", "list"));
                 for (Team team : teamManager.getTeams()) {
                     for (java.util.UUID m : team.getMembers()) {
                         String n = me.moneysmp.util.PlayerNames.get(m);
                         if (n != null) candidates.add(n);
                     }
                 }
-            } else if (args.length == 3 && args[0].equalsIgnoreCase("sub")) {
+            } else if (args.length == 3 && (args[0].equalsIgnoreCase("sub") || args[0].equalsIgnoreCase("tempsub"))) {
+                // Players with the Sub rank first (also when they're offline), then anyone online without a team.
+                if (ranks != null) for (Map.Entry<java.util.UUID, me.moneysmp.models.Rank> e : ranks.getAllRanks().entrySet()) {
+                    String n = me.moneysmp.util.PlayerNames.get(e.getKey());
+                    if (e.getValue() == me.moneysmp.models.Rank.SUB && n != null && teamManager.getTeamByPlayer(e.getKey()) == null && !candidates.contains(n)) candidates.add(n);
+                }
                 for (Player player : Bukkit.getOnlinePlayers()) {
-                    if (teamManager.getTeamByPlayer(player.getUniqueId()) == null) candidates.add(player.getName());
+                    if (teamManager.getTeamByPlayer(player.getUniqueId()) == null && !candidates.contains(player.getName())) candidates.add(player.getName());
                 }
             } else if (args.length == 2 && args[0].equalsIgnoreCase("info")) {
                 for (Team team : teamManager.getTeams()) {

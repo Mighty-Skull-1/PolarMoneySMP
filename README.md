@@ -271,6 +271,7 @@ Ops can do everything an Owner can.
 | `/credits set <player> <amt> [game\|draft]` | — | Set a player's credit balance. |
 | `/credits balance <player>` | — | Check credit balances of a player. |
 | `/team sub <old> <new>` | — | Sub a player out (works while they're offline, and the new player can be someone who has never joined). The new player gets their team, tier, credits, kills and deaths (and captain + purse if they were captain). Saves instantly. |
+| `/team tempsub <away> <sub> [today\|2d\|3h\|manual]` | — | Temp sub: same as `/team sub`, but the player gets their spot back by themselves when the time is up (default: end of the day, 06:00 CET). Also `/team tempsub end <player>` and `/team tempsub list`. |
 | `/gladiator fight <a> vs <b>` | `/glad` | Gladiator arena fight (also `random`, `set a`, `set b`, `out`, `stop`, `status`). |
 | `/ffa start` | — | Team Deathmatch: last team standing wins, bounty tier glows (also `status`, `out <player>`, `end`, `stop`). |
 | `/freefall start [minutes] [size]` | — | Finale: shrink the world border (also `center`, `status`, `stop`, `end`, `reset`). |

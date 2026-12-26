@@ -22,9 +22,11 @@ public class TeamCommand implements CommandExecutor {
     private final CreditManager creditManager;
     private final TierManager tierManager;
     private final EliminationManager eliminationManager;
+    private final me.moneysmp.managers.SubManager subs;
 
     public TeamCommand(JavaPlugin plugin, TeamManager teamManager, CreditManager creditManager,
-                       TierManager tierManager, EliminationManager eliminationManager) {
+                       TierManager tierManager, EliminationManager eliminationManager, me.moneysmp.managers.SubManager subs) {
+        this.subs = subs;
         this.plugin = plugin;
         this.teamManager = teamManager;
         this.creditManager = creditManager;
@@ -184,6 +186,15 @@ public class TeamCommand implements CommandExecutor {
                 return true;
             }
 
+            // Removing a temp sub would lose the spot of the player who is away.
+            me.moneysmp.managers.SubManager.TempSub filling = subs.bySub(targetId);
+            if (filling != null && (args.length < 3 || !args[2].equalsIgnoreCase("confirm"))) {
+                String away = me.moneysmp.util.PlayerNames.getOrShort(filling.original());
+                sender.sendMessage("§c" + targetName + " is a temp sub for " + away + " - removing them loses " + away + "'s spot and credits too.");
+                sender.sendMessage("§7To bring " + away + " back use §e/team tempsub end " + away + "§7. To really remove, type §c/team remove " + targetName + " confirm");
+                return true;
+            }
+
             if (team.isCaptain(targetId)) {
                 if (args.length < 3 || !args[2].equalsIgnoreCase("confirm")) {
                     sender.sendMessage("§c" + targetName + " is the captain of " + team.getName() + " - removing them DISBANDS the whole team.");
@@ -198,10 +209,13 @@ public class TeamCommand implements CommandExecutor {
                 sender.sendMessage("§aRemoved " + targetName + " from " + team.getName() + (online == null ? " §7(they were offline)" : "") + "§a!");
                 sender.sendMessage("§7Their credits no longer count for " + team.getName() + ". To keep them for the team, use §e/team sub§7 instead.");
             }
+            subs.prune();
             if (plugin instanceof me.moneysmp.MoneySMP smp && smp.getDataManager() != null) smp.getDataManager().saveData();
             triggerCloudSync();
         } else if (sub.equals("sub") || sub.equals("swap") || sub.equals("substitute")) {
             substitute(sender, args);
+        } else if (sub.equals("tempsub") || sub.equals("daysub")) {
+            tempSub(sender, args);
         } else if (sub.equals("disband")) {
             if (args.length < 2) {
                 sender.sendMessage("§cUsage: /team disband <teamName>");
@@ -216,6 +230,7 @@ public class TeamCommand implements CommandExecutor {
             }
 
             teamManager.disbandTeam(team);
+            subs.prune();
             sender.sendMessage("§aSuccessfully disbanded team " + teamName + "!");
             triggerCloudSync();
         } else {
@@ -236,8 +251,9 @@ public class TeamCommand implements CommandExecutor {
             sender.sendMessage("§7The new player keeps the old player's team, tier, credits, kills and deaths. Works if the old player is offline.");
             return;
         }
-        if (plugin instanceof me.moneysmp.MoneySMP smpCheck && smpCheck.getFfaManager() != null && smpCheck.getFfaManager().isActive()) {
-            sender.sendMessage("§cYou can't sub players during the Team Deathmatch - do it before or after.");
+        String busy = subs.busyReason();
+        if (busy != null) {
+            sender.sendMessage("§cYou can't sub players while " + busy + ". Do it before or after.");
             return;
         }
 
@@ -317,60 +333,132 @@ public class TeamCommand implements CommandExecutor {
             return;
         }
         String oldName = me.moneysmp.util.PlayerNames.getOrShort(oldId);
+        String problem = swapProblem(oldId, newId, newName);
+        if (problem != null) { sender.sendMessage(problem); return; }
+        me.moneysmp.managers.SubManager.TempSub wasTemp = subs.bySub(oldId);
 
-        if (newId.equals(oldId)) { sender.sendMessage("§cThat's the same player."); return; }
-        Team newCurrent = teamManager.getTeamByPlayer(newId);
-        if (newCurrent != null) {
-            sender.sendMessage("§c" + newName + " is already on " + newCurrent.getName() + ". Remove them first.");
-            return;
-        }
+        me.moneysmp.managers.SubManager.Swap swap = subs.swap(oldId, newId);
+        saveAndSync();
 
-        Team team = teamManager.getTeamByPlayer(oldId);
-        boolean wasCaptain = team.isCaptain(oldId);
-        PlayerTier tier = tierManager.getTier(oldId);
-        int game = creditManager.getGameCredits(oldId);
-        int draft = creditManager.getDraftCredits(oldId);
-        int replacedCredits = creditManager.hasGameCreditsEntry(newId) ? creditManager.getGameCredits(newId) : -1;
-        boolean eliminated = eliminationManager != null && eliminationManager.isEliminated(oldId);
-        int kills = 0, deaths = 0;
-        me.moneysmp.managers.StatsManager stats = (plugin instanceof me.moneysmp.MoneySMP smpS) ? smpS.getStatsManager() : null;
-        if (stats != null) { kills = stats.getKills(oldId); deaths = stats.getDeaths(oldId); }
-
-        // Put the new player in.
-        teamManager.addPlayerToTeam(team, newId);
-        if (wasCaptain) team.setCaptain(newId);
-        tierManager.setTier(newId, tier);
-        creditManager.setGameCredits(newId, game);
-        if (wasCaptain) creditManager.setDraftCredits(newId, draft);
-        if (stats != null) {
-            stats.clearPlayer(newId);
-            if (kills > 0) stats.setKills(newId, kills);
-            if (deaths > 0) stats.setDeaths(newId, deaths);
-        }
-        if (eliminationManager != null) eliminationManager.setEliminated(newId, eliminated);
-
-        // Take the old player out completely.
-        teamManager.removePlayerFromTeam(oldId);
-        tierManager.removeTier(oldId);
-        creditManager.clearPlayer(oldId);
-        if (stats != null) stats.clearPlayer(oldId);
-        if (eliminationManager != null) eliminationManager.setEliminated(oldId, false);
-
-        // Save right away so nothing is lost if the server stops.
-        if (plugin instanceof me.moneysmp.MoneySMP smp && smp.getDataManager() != null) smp.getDataManager().saveData();
-        triggerCloudSync();
-
+        Team team = swap.team();
         Bukkit.broadcastMessage("§6§l[SUB] " + team.getColorCode() + newName + " §ereplaces " + team.getColorCode() + oldName
-                + " §eon " + team.getColorCode() + team.getName() + (wasCaptain ? " §6as Captain" : "") + "§e!");
-        sender.sendMessage("§aDone. " + newName + " now has " + oldName + "'s spot: tier " + tier.name() + ", " + game
-                + " Game Credits, " + kills + " kills, " + deaths + " deaths" + (wasCaptain ? ", captain + " + draft + " draft purse" : "") + ".");
-        if (replacedCredits >= 0) {
-            sender.sendMessage("§7(" + newName + " had " + replacedCredits + " credits of their own from before - those were replaced, so the team total stays the same.)");
+                + " §eon " + team.getColorCode() + team.getName() + (swap.captain() ? " §6as Captain" : "") + "§e!");
+        sendSwapDetails(sender, swap, oldName, newName);
+        if (wasTemp != null && !wasTemp.original().equals(newId)) {
+            sender.sendMessage("§7(" + oldName + " was a temp sub for " + me.moneysmp.util.PlayerNames.getOrShort(wasTemp.original()) + ". "
+                    + newName + " fills in for them now, " + subs.describeEnd(wasTemp.endsAt(), System.currentTimeMillis()) + ".)");
         }
         Player oldOnline = Bukkit.getPlayer(oldId);
         if (oldOnline != null) oldOnline.sendMessage("§eYou've been subbed out of " + team.getName() + " by an admin.");
         Player newOnline = Bukkit.getPlayer(newId);
         if (newOnline != null) newOnline.sendMessage("§aYou've been subbed into " + team.getColorCode() + team.getName() + "§a! You take over " + oldName + "'s spot.");
+    }
+
+    /** Why these two can't be swapped, ready to send, or null if they can. */
+    private String swapProblem(UUID oldId, UUID newId, String newName) {
+        if (newId.equals(oldId)) return "§cThat's the same player.";
+        String busy = subs.busyReason();
+        if (busy != null) return "§cYou can't sub players while " + busy + ". Do it before or after.";
+        Team current = teamManager.getTeamByPlayer(newId);
+        if (current != null) return "§c" + newName + " is already on " + current.getName() + ". Remove them first.";
+        me.moneysmp.managers.SubManager.TempSub away = subs.byOriginal(newId);
+        if (away != null && !away.sub().equals(oldId)) {
+            return "§c" + newName + " is away and has a temp sub (" + me.moneysmp.util.PlayerNames.getOrShort(away.sub())
+                    + "). End that first: /team tempsub end " + newName;
+        }
+        return null;
+    }
+
+    private void sendSwapDetails(CommandSender sender, me.moneysmp.managers.SubManager.Swap s, String oldName, String newName) {
+        sender.sendMessage("§aDone. " + newName + " now has " + oldName + "'s spot: tier " + s.tier().name() + ", " + s.game()
+                + " Game Credits, " + s.kills() + " kills, " + s.deaths() + " deaths" + (s.captain() ? ", captain + " + s.draft() + " draft purse" : "") + ".");
+        if (s.replacedCredits() >= 0) {
+            sender.sendMessage("§7(" + newName + " had " + s.replacedCredits() + " credits of their own from before - those were replaced, so the team total stays the same.)");
+        }
+    }
+
+    private void saveAndSync() {
+        if (plugin instanceof me.moneysmp.MoneySMP smp) {
+            if (smp.getDataManager() != null) smp.getDataManager().saveData();
+            if (smp.getDisplayManager() != null) smp.getDisplayManager().updateAllDisplays();
+        }
+        triggerCloudSync();
+    }
+
+    /**
+     * /team tempsub <player away> <sub> [today|2d|3h|manual], /team tempsub end <player>, /team tempsub list
+     * Same swap as /team sub, but the first player gets the spot back by themselves when the time is up.
+     */
+    private void tempSub(CommandSender sender, String[] args) {
+        long now = System.currentTimeMillis();
+        if (args.length == 1 || (args.length == 2 && !args[1].equalsIgnoreCase("list"))) {
+            sender.sendMessage("§e/team tempsub <player away> <sub> [time] §7- fill in for someone, then swap back by itself");
+            sender.sendMessage("§7   time: §ftoday §7(default), §f2d §7(today and tomorrow), §f3h§7, §f90m§7, or §fmanual §7(until you end it)");
+            sender.sendMessage("§e/team tempsub end <player> §7- bring them back now");
+            sender.sendMessage("§e/team tempsub list §7- who is filling in for who");
+            return;
+        }
+        if (args[1].equalsIgnoreCase("list")) {
+            if (subs.all().isEmpty()) { sender.sendMessage("§7Nobody has a temp sub right now."); return; }
+            sender.sendMessage("§6§l[Temp subs]");
+            for (me.moneysmp.managers.SubManager.TempSub t : subs.all()) {
+                Team team = teamManager.getTeamByPlayer(t.sub());
+                sender.sendMessage("§e" + me.moneysmp.util.PlayerNames.getOrShort(t.sub()) + " §7is filling in for §f" + me.moneysmp.util.PlayerNames.getOrShort(t.original())
+                        + (team == null ? "" : " §7on " + team.getColorCode() + team.getName()) + "§7, " + subs.describeEnd(t.endsAt(), now));
+            }
+            return;
+        }
+        if (args[1].equalsIgnoreCase("end") || args[1].equalsIgnoreCase("stop")) {
+            // Either name works: the player who is away, or the sub.
+            for (me.moneysmp.managers.SubManager.TempSub t : subs.all()) {
+                if (!args[2].equalsIgnoreCase(me.moneysmp.util.PlayerNames.getOrShort(t.original())) && !args[2].equalsIgnoreCase(me.moneysmp.util.PlayerNames.getOrShort(t.sub()))) continue;
+                String busy = subs.busyReason();
+                if (busy != null) { sender.sendMessage("§cYou can't sub players while " + busy + ". Do it before or after."); return; }
+                String problem = subs.end(t);
+                if (problem != null) saveAndSync();
+                sender.sendMessage(problem == null ? "§aDone. " + me.moneysmp.util.PlayerNames.getOrShort(t.original()) + " has their spot back." : "§c" + problem);
+                return;
+            }
+            sender.sendMessage("§c" + args[2] + " doesn't have a temp sub and isn't one. See /team tempsub list.");
+            return;
+        }
+
+        long endsAt = subs.parseEnd(args.length >= 4 ? args[3] : null, now);
+        if (endsAt < 0) { sender.sendMessage("§cI don't know the time '" + args[3] + "'. Use today, 2d, 3h, 90m or manual."); return; }
+        if (findMember(args[1]) == null) {
+            sender.sendMessage("§c" + args[1] + " isn't on any team. Check the spelling with /team info <team>.");
+            return;
+        }
+        me.moneysmp.util.PlayerLookup.resolve(plugin, args[2], result -> {
+            if (!result.found()) { sender.sendMessage(me.moneysmp.util.PlayerLookup.failMessage(result, args[2])); return; }
+            UUID outId = findMember(args[1]);
+            if (outId == null) { sender.sendMessage("§c" + args[1] + " isn't on any team any more."); return; }
+            UUID inId = result.uuid();
+            String inName = result.name() != null ? result.name() : args[2];
+            String problem = swapProblem(outId, inId, inName);
+            if (problem != null) { sender.sendMessage(problem); return; }
+            me.moneysmp.managers.SubManager.TempSub current = subs.bySub(outId);
+            if (current != null && current.original().equals(inId)) { // bringing the first player back
+                subs.end(current);
+                sender.sendMessage("§aDone. " + inName + " has their spot back.");
+                return;
+            }
+            String outName = me.moneysmp.util.PlayerNames.getOrShort(outId);
+            String awayName = current != null ? me.moneysmp.util.PlayerNames.getOrShort(current.original()) : outName;
+            me.moneysmp.managers.SubManager.Swap swap = subs.start(outId, inId, endsAt);
+            saveAndSync();
+            Team team = swap.team();
+            String until = subs.describeEnd(endsAt, now);
+            Bukkit.broadcastMessage("§6§l[TEMP SUB] " + team.getColorCode() + inName + " §eis filling in for " + team.getColorCode() + awayName
+                    + " §eon " + team.getColorCode() + team.getName() + (swap.captain() ? " §6as Captain" : "") + "§e, " + until + ".");
+            sendSwapDetails(sender, swap, outName, inName);
+            sender.sendMessage(endsAt > 0 ? "§7" + awayName + " gets the spot back by themselves. To do it sooner: §f/team tempsub end " + awayName
+                    : "§7To bring " + awayName + " back: §f/team tempsub end " + awayName);
+            Player outOnline = Bukkit.getPlayer(outId);
+            if (outOnline != null) outOnline.sendMessage("§e" + inName + " is playing in your spot " + until + ".");
+            Player inOnline = Bukkit.getPlayer(inId);
+            if (inOnline != null) inOnline.sendMessage("§aYou're filling in for " + awayName + " on " + team.getColorCode() + team.getName() + "§a, " + until + ".");
+        });
     }
 
     private void triggerCloudSync() {
@@ -388,6 +476,7 @@ public class TeamCommand implements CommandExecutor {
             sender.sendMessage("§c/team create <name> <captain> §7- Create new team");
             sender.sendMessage("§c/team remove <player> §7- Remove member or disband if captain");
             sender.sendMessage("§c/team sub <old> <new> §7- Swap a player out (works offline); new player keeps their spot, credits and stats");
+            sender.sendMessage("§c/team tempsub <away> <sub> [today|2d|3h] §7- Fill in for someone, then swap back by itself (also end, list)");
             sender.sendMessage("§c/team disband <name> §7- Disband an existing team");
         }
     }

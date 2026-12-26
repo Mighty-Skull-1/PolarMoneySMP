@@ -91,6 +91,11 @@ ffa:
   bounty-rotate-seconds: 240  # bounty tier changes every 4 minutes
   bounty-order: [CAPTAIN, D, A, C, B]
 
+# Temp subs (/team tempsub <player away> <sub>): the player gets their spot back by themselves when the day ends.
+temp-sub:
+  day-ends-at: "06:00"        # after the server closes, so a late night still counts as the same day
+  timezone: Europe/Paris      # CET
+
 # Gladiator fights (/gladiator): S tier only fights S tier, A to D can be mixed, 1v1 up to 4v4.
 # The winning team's captain is paid by the highest tier on the losing side.
 gladiator:
