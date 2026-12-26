@@ -117,6 +117,9 @@ public final class DataSafety implements Listener {
         if (Bukkit.isPrimaryThread()) tell.run(); else Bukkit.getScheduler().runTask(plugin, tell);
     }
 
+    /** The file has been fixed and loaded, so saving to it is allowed again. */
+    public static void markReadable(String fileName) { unreadable.remove(fileName); }
+
     public static boolean isUnreadable(String fileName) { return unreadable.containsKey(fileName); }
 
     /** Saves {@code y} to {@code file} via a temp file. Refuses (returns false) if the file was unreadable. */

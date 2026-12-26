@@ -49,6 +49,9 @@ public class RankManager {
         if (uuid != null && rank != null && rank != Rank.NONE) ranks.put(uuid, rank);
     }
 
+    /** Forgets every rank before a changed data.yml is loaded. Call apply() for online players afterwards. */
+    public void clearRanks() { ranks.clear(); }
+
     /** Gives the online player the permissions for their rank (call on join, on rank change, on enable). */
     public void apply(Player player) {
         PermissionAttachment old = attachments.remove(player.getUniqueId());

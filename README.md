@@ -305,6 +305,7 @@ Every update must keep the saved data exactly as it is: teams, captains, tiers (
 
 - **Never delete or rename a saved field** in `data.yml`, `fines.yml` or `events-state.yml`. A new feature that needs new saved data adds **new fields with safe defaults** (missing = the old behaviour). Fields the plugin doesn't know are kept when it saves.
 - **Never reset data on startup.** Only `/smp reset confirm` wipes the tournament.
+- **Changing `data.yml` by hand:** upload or edit it with the server on or off. If the server is on, it loads by itself in about 6 seconds. A broken file is never used, and the server's own version is kept in `backups/`. (Before 3.10.1 the server had to be stopped first.)
 - **Backups on every update:** when the plugin version changes, it copies `data.yml`, `fines.yml`, `events-state.yml`, `banned-items.yml` and `config.yml` into `plugins/WillyMoneySMP/backups/update_<date>_from-<old>_to-<new>/` before loading anything. (It also keeps the last 20 copies of `data.yml` from every start.)
 - **Unreadable file = no saving to it.** If a file can't be read, the plugin never saves over it, and warns admins in the console and in chat (and again whenever an admin joins). Fix the file or copy one back from `backups/`, then restart.
 - **New config options are added automatically.** On startup, any option in the new `config.yml` that your server's `config.yml` doesn't have yet is added with its default value. Values you've already set are never changed.

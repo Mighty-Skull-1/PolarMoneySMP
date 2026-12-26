@@ -75,8 +75,9 @@ public class SMPCommand implements CommandExecutor {
 
         if (args[0].equalsIgnoreCase("save")) {
             if (dataManager != null) {
-                dataManager.saveData();
-                sender.sendMessage("§a[Polar Money SMP] All tournament data successfully saved to data.yml!");
+                sender.sendMessage(dataManager.saveData()
+                        ? "§a[Polar Money SMP] All tournament data successfully saved to data.yml!"
+                        : "§e[Polar Money SMP] Not saved over data.yml: it was just changed by hand (it loads in a few seconds) or can't be read. Check the console.");
             }
             return true;
         }

@@ -34,6 +34,17 @@ public class DataManager {
     private boolean hadTeamsOnLoad = false;
     private boolean resetInProgress = false;
 
+    // --- Noticing when somebody changes data.yml themselves (upload, paste, web file editor) ---
+    /** What data.yml looked like when this plugin last read or wrote it (null = there was no file). */
+    private String knownHash = null;
+    private String knownStamp = "";
+    /** A change seen on the last check. It's only used once it stops changing, so a half-finished upload is never read. */
+    private String pendingStamp = null;
+    /** Where the server's own version was copied for the change being handled, so it's one copy per change. */
+    private String copiedForHash = null;
+    private File copyFile = null;
+    private Runnable afterEdit = () -> {};
+
     /** Top-level keys this version reads and writes. Anything else in data.yml is kept exactly as it is. */
     private static final java.util.Set<String> MANAGED_KEYS = java.util.Set.of(
             "phase", "tiers", "draft-credits", "game-credits", "teams", "eliminated", "kills", "deaths", "names", "ranks");
@@ -69,10 +80,18 @@ public class DataManager {
             // Logs it, warns admins in chat (now and when they join) and blocks every save to data.yml.
             me.moneysmp.util.DataSafety.markUnreadable(plugin, "data.yml", e.getMessage() + " (a copy is at " + broken.getName() + ")");
             dataConfig = new YamlConfiguration();
+            rememberFile(); // so fixing the file is noticed and loaded without a restart
             return;
         }
-        dataConfig = loaded;
         backup();
+        rememberFile();
+        apply(loaded);
+        plugin.getLogger().info("Tournament data loaded successfully from data.yml (" + teamManager.getTeams().size() + " teams)");
+    }
+
+    /** Puts everything from a data.yml into memory. */
+    private void apply(YamlConfiguration loaded) {
+        dataConfig = loaded;
 
         // Load Phase
         String phaseStr = dataConfig.getString("phase");
@@ -172,55 +191,85 @@ public class DataManager {
         }
 
         hadTeamsOnLoad = !teamManager.getTeams().isEmpty();
-        plugin.getLogger().info("Tournament data loaded successfully from data.yml (" + teamManager.getTeams().size() + " teams)");
     }
 
-    public void saveData() {
+    /** Saves to data.yml. Returns false if it was held back (see the console), so nobody's changes are lost. */
+    public boolean saveData() {
+        return saveData(false);
+    }
+
+    /** The last save when the server stops or reloads. A data.yml that was changed by hand is kept for the next start. */
+    public boolean saveOnShutdown() {
+        return saveData(true);
+    }
+
+    private boolean saveData(boolean shuttingDown) {
+        if (!resetInProgress && changedByHand()) {
+            // Still running: checkForEdit() loads it in a few seconds, once it has finished uploading.
+            if (!shuttingDown) return false;
+            YamlConfiguration edit = readEdit();
+            if (edit != null) {
+                keepServerCopy();
+                plugin.getLogger().info("data.yml was changed by hand, so it was NOT saved over. It will be used on the next start ("
+                        + countTeams(edit) + " teams)." + copyNote());
+                return false;
+            }
+            if (!loadFailed) rejectEdit(); // broken: keep a copy of it, then save the good data below
+        }
         if (loadFailed) {
-            plugin.getLogger().warning("Not saving: data.yml couldn't be read at startup, so saving would overwrite it. Fix data.yml and restart.");
-            return;
+            plugin.getLogger().warning("Not saving: data.yml couldn't be read at startup, so saving would overwrite it. Fix data.yml and it will be loaded.");
+            return false;
         }
         if (hadTeamsOnLoad && teamManager.getTeams().isEmpty() && !resetInProgress) {
             plugin.getLogger().warning("Not saving: no teams in memory but data.yml has teams. Refusing to overwrite it.");
-            return;
+            return false;
         }
+        YamlConfiguration now = buildConfig();
+        if (!write(now, dataFile)) return false;
+        dataConfig = now;
+        rememberFile();
+        return true;
+    }
+
+    /** Everything in memory, laid out as a data.yml. */
+    private YamlConfiguration buildConfig() {
         // Start from what's in data.yml now and only replace the parts this version manages, so fields
         // added by other versions (or by hand) are never deleted.
         YamlConfiguration previous = dataConfig instanceof YamlConfiguration y ? y : new YamlConfiguration();
-        dataConfig = new YamlConfiguration();
+        YamlConfiguration out = new YamlConfiguration();
         for (String key : previous.getKeys(false)) {
-            if (!MANAGED_KEYS.contains(key)) dataConfig.set(key, previous.get(key));
+            if (!MANAGED_KEYS.contains(key)) out.set(key, previous.get(key));
         }
 
         // Save Phase
-        dataConfig.set("phase", phaseManager.getCurrentPhase().name());
+        out.set("phase", phaseManager.getCurrentPhase().name());
 
         // Save Tiers
         for (Map.Entry<UUID, PlayerTier> entry : tierManager.getAllTiers().entrySet()) {
-            dataConfig.set("tiers." + entry.getKey().toString(), entry.getValue().name());
+            out.set("tiers." + entry.getKey().toString(), entry.getValue().name());
         }
 
         // Save Draft Credits
         for (Map.Entry<UUID, Integer> entry : creditManager.getAllDraftCredits().entrySet()) {
-            dataConfig.set("draft-credits." + entry.getKey().toString(), entry.getValue());
+            out.set("draft-credits." + entry.getKey().toString(), entry.getValue());
         }
 
         // Save Game Credits
         for (Map.Entry<UUID, Integer> entry : creditManager.getAllGameCredits().entrySet()) {
-            dataConfig.set("game-credits." + entry.getKey().toString(), entry.getValue());
+            out.set("game-credits." + entry.getKey().toString(), entry.getValue());
         }
 
         // Save Teams
         for (Team team : teamManager.getTeams()) {
             String key = "teams." + team.getName().toLowerCase();
-            dataConfig.set(key + ".name", team.getName());
-            dataConfig.set(key + ".captain", team.getCaptain().toString());
+            out.set(key + ".name", team.getName());
+            out.set(key + ".captain", team.getCaptain().toString());
 
             List<String> memberUuids = new ArrayList<>();
             for (UUID mUuid : team.getMembers()) {
                 memberUuids.add(mUuid.toString());
             }
-            dataConfig.set(key + ".members", memberUuids);
+            out.set(key + ".members", memberUuids);
         }
 
         // Save Eliminated Players
@@ -228,40 +277,173 @@ public class DataManager {
         for (UUID uuid : eliminationManager.getEliminatedPlayers()) {
             elimList.add(uuid.toString());
         }
-        dataConfig.set("eliminated", elimList);
+        out.set("eliminated", elimList);
 
         // Save PvP stats
         for (Map.Entry<UUID, Integer> entry : statsManager.getAllKills().entrySet()) {
-            dataConfig.set("kills." + entry.getKey().toString(), entry.getValue());
+            out.set("kills." + entry.getKey().toString(), entry.getValue());
         }
         for (Map.Entry<UUID, Integer> entry : statsManager.getAllDeaths().entrySet()) {
-            dataConfig.set("deaths." + entry.getKey().toString(), entry.getValue());
+            out.set("deaths." + entry.getKey().toString(), entry.getValue());
         }
 
         // Save player names (so players who have never joined still show by name)
         for (Map.Entry<UUID, String> entry : me.moneysmp.util.PlayerNames.all().entrySet()) {
-            dataConfig.set("names." + entry.getKey().toString(), entry.getValue());
+            out.set("names." + entry.getKey().toString(), entry.getValue());
         }
 
         // Save staff ranks (kept through a tournament reset)
         if (rankManager != null) {
             for (Map.Entry<UUID, me.moneysmp.models.Rank> entry : rankManager.getAllRanks().entrySet()) {
-                dataConfig.set("ranks." + entry.getKey().toString(), entry.getValue().name());
+                out.set("ranks." + entry.getKey().toString(), entry.getValue().name());
             }
         }
 
-        // Write to a temp file, then swap it in: a crash or reload mid-save can never leave a half-written data.yml.
-        File tmp = new File(plugin.getDataFolder(), "data.yml.tmp");
+        return out;
+    }
+
+    /** Writes to a temp file, then swaps it in: a crash or reload mid-save can never leave a half-written data.yml. */
+    private boolean write(YamlConfiguration config, File target) {
+        File tmp = new File(target.getParentFile(), target.getName() + ".tmp");
         try {
-            dataConfig.save(tmp);
+            config.save(tmp);
             try {
-                java.nio.file.Files.move(tmp.toPath(), dataFile.toPath(),
+                java.nio.file.Files.move(tmp.toPath(), target.toPath(),
                         java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
             } catch (java.nio.file.AtomicMoveNotSupportedException e) {
-                java.nio.file.Files.move(tmp.toPath(), dataFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                java.nio.file.Files.move(tmp.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             }
+            return true;
         } catch (IOException e) {
-            plugin.getLogger().severe("Failed to save tournament data to data.yml: " + e.getMessage());
+            plugin.getLogger().severe("Failed to save tournament data to " + target.getName() + ": " + e.getMessage());
+            return false;
+        }
+    }
+
+    // ------------------------------------------------------------------ data.yml changed by hand
+
+    /** Runs after a hand-changed data.yml has been loaded (refresh the tab list, ranks and website). */
+    public void setAfterEdit(Runnable afterEdit) { this.afterEdit = afterEdit; }
+
+    /**
+     * Runs every few seconds. If somebody uploaded or edited data.yml while the server is running, it's loaded
+     * straight away. Before this, the next save put the server's own data back over it.
+     */
+    public void checkForEdit() {
+        if (!dataFile.exists()) { pendingStamp = null; return; }
+        String stamp = fileStamp();
+        if (stamp.equals(knownStamp)) { pendingStamp = null; return; }
+        if (!stamp.equals(pendingStamp)) { pendingStamp = stamp; return; } // may still be uploading: look again next time
+        pendingStamp = null;
+        if (!changedByHand()) { knownStamp = stamp; return; } // touched, but the same inside
+
+        YamlConfiguration edit = readEdit();
+        if (edit == null) {
+            boolean wasUnreadable = loadFailed;
+            rejectEdit();
+            if (!wasUnreadable) saveData();
+            return;
+        }
+        keepServerCopy();
+        String note = copyNote();
+        rememberFile();
+        tierManager.clearAll();
+        creditManager.resetAll();
+        teamManager.clearAllTeams();
+        eliminationManager.clearAll();
+        statsManager.clearAll();
+        if (rankManager != null) rankManager.clearRanks();
+        apply(edit);
+        if (loadFailed) {
+            loadFailed = false;
+            me.moneysmp.util.DataSafety.markReadable("data.yml");
+        }
+        int teams = teamManager.getTeams().size();
+        plugin.getLogger().info("data.yml was changed by hand, so it has been loaded (" + teams + " teams)." + note);
+        tellAdmins("§a[Polar Money SMP] data.yml was changed, so it has been loaded: §f" + teams + " teams§a. No restart needed.");
+        try { afterEdit.run(); } catch (Throwable t) { plugin.getLogger().warning("After loading data.yml: " + t); }
+    }
+
+    private boolean changedByHand() {
+        if (!dataFile.exists()) return false;
+        String now = hashFile();
+        return now != null && !now.equals(knownHash);
+    }
+
+    /** The changed data.yml, or null if it can't be used (broken, or no teams when the tournament has teams). */
+    private YamlConfiguration readEdit() {
+        YamlConfiguration edit = new YamlConfiguration();
+        try {
+            edit.load(dataFile);
+        } catch (Exception e) {
+            return null;
+        }
+        if (countTeams(edit) == 0 && !teamManager.getTeams().isEmpty()) return null;
+        return edit;
+    }
+
+    private static int countTeams(YamlConfiguration y) {
+        ConfigurationSection sec = y.getConfigurationSection("teams");
+        if (sec == null) return 0;
+        int n = 0;
+        for (String key : sec.getKeys(false)) {
+            if (sec.getString(key + ".name") == null) continue;
+            try { UUID.fromString(String.valueOf(sec.getString(key + ".captain"))); n++; } catch (IllegalArgumentException ignored) {}
+        }
+        return n;
+    }
+
+    /** The changed file can't be used: keep a copy of it, say so, and carry on with the server's own data. */
+    private void rejectEdit() {
+        File dir = new File(plugin.getDataFolder(), "backups");
+        File copy = new File(dir, "rejected-" + stamp() + ".yml");
+        try {
+            dir.mkdirs();
+            java.nio.file.Files.copy(dataFile.toPath(), copy.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException ignored) {}
+        rememberFile();
+        plugin.getLogger().warning("data.yml was changed by hand, but it's broken or has no teams in it, so it was NOT used. "
+                + "The server kept its own data. Your version is in backups/" + copy.getName());
+        tellAdmins("§c[Polar Money SMP] The new data.yml is broken or has no teams in it, so it wasn't used. The server kept its own data. "
+                + "Your version is in backups/" + copy.getName());
+    }
+
+    /** Before a changed data.yml takes over, copies what the server had into backups/ (if it had any teams). */
+    private void keepServerCopy() {
+        if (teamManager.getTeams().isEmpty()) { copyFile = null; return; }
+        String hash = hashFile();
+        if (copyFile == null || hash == null || !hash.equals(copiedForHash)) {
+            File dir = new File(plugin.getDataFolder(), "backups");
+            dir.mkdirs();
+            copyFile = new File(dir, "data-" + stamp() + "-before-edit.yml");
+            copiedForHash = hash;
+        }
+        write(buildConfig(), copyFile);
+    }
+
+    private String copyNote() {
+        return copyFile == null ? "" : " What the server had before is in backups/" + copyFile.getName();
+    }
+
+    private void rememberFile() {
+        knownHash = dataFile.exists() ? hashFile() : null;
+        knownStamp = fileStamp();
+    }
+
+    private String fileStamp() { return dataFile.lastModified() + ":" + dataFile.length(); }
+
+    private String hashFile() {
+        try {
+            byte[] d = java.security.MessageDigest.getInstance("SHA-256").digest(java.nio.file.Files.readAllBytes(dataFile.toPath()));
+            return java.util.HexFormat.of().formatHex(d);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private void tellAdmins(String message) {
+        for (org.bukkit.entity.Player p : org.bukkit.Bukkit.getOnlinePlayers()) {
+            if (p.hasPermission("moneysmp.admin")) p.sendMessage(message);
         }
     }
 

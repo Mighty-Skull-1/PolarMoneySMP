@@ -287,8 +287,9 @@ public class SMPGuiManager {
 
             case 23: // Force Save Data
                 if (dataManager != null) {
-                    dataManager.saveData();
-                    player.sendMessage("§a[Polar Money SMP] All tournament data successfully saved to data.yml!");
+                    player.sendMessage(dataManager.saveData()
+                            ? "§a[Polar Money SMP] All tournament data successfully saved to data.yml!"
+                            : "§e[Polar Money SMP] Not saved over data.yml: it was just changed by hand (it loads in a few seconds) or can't be read. Check the console.");
                     player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 1.0f, 1.5f);
                 }
                 break;

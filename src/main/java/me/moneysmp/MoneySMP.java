@@ -143,6 +143,10 @@ public class MoneySMP extends JavaPlugin {
         long autoSaveTicks = Math.max(1, autoSaveMinutes) * 60L * 20L;
         Bukkit.getScheduler().runTaskTimer(this, () -> dataManager.saveData(), autoSaveTicks, autoSaveTicks);
 
+        // If data.yml is uploaded or edited while the server is running, load it instead of saving over it.
+        dataManager.setAfterEdit(this::afterDataEdit);
+        Bukkit.getScheduler().runTaskTimer(this, () -> dataManager.checkForEdit(), 60L, 60L);
+
         // Carry on any bingo / capture points that were running before a /reload or restart.
         loadEventState();
         // After a /reload, players are already online: clean up leftover draft items and refresh their displays.
@@ -163,11 +167,20 @@ public class MoneySMP extends JavaPlugin {
         safely("hide capture point bars", () -> { if (capturePointManager != null) capturePointManager.hideBars(); });
         safely("stop Team Deathmatch", () -> { if (ffaManager != null) ffaManager.stop(); });
         safely("cancel draft auction", () -> { if (draftManager != null) draftManager.cancelDraft(); });
-        safely("save data", () -> { if (dataManager != null) dataManager.saveData(); });
+        safely("save data", () -> { if (dataManager != null) dataManager.saveOnShutdown(); });
         safely("stop web sync", () -> { if (webServerManager != null) webServerManager.stop(); });
         safely("remove rank permissions", () -> { if (rankManager != null) rankManager.removeAll(); });
         Bukkit.getScheduler().cancelTasks(this);
         getLogger().info("Polar Money SMP v" + getPluginMeta().getVersion() + " disabled successfully and data saved!");
+    }
+
+    /** A changed data.yml was just loaded: refresh staff permissions, the tab list and the website. */
+    private void afterDataEdit() {
+        for (org.bukkit.entity.Player online : Bukkit.getOnlinePlayers()) {
+            if (rankManager != null) rankManager.apply(online);
+        }
+        if (displayManager != null) displayManager.updateAllDisplays();
+        if (webServerManager != null) webServerManager.requestPush();
     }
 
     private void safely(String what, Runnable r) {

@@ -10,6 +10,16 @@ Check which version a server is running with `/smp version` (it's also shown in 
 
 ---
 
+## 3.10.1 (2026-12-26)
+
+- **Fixed: a `data.yml` you put in yourself was wiped when the server restarted.** The plugin saved its own (empty) data over it as the server stopped. It now notices when the file was changed by hand and never saves over it.
+- **You can upload or edit `data.yml` while the server is on.** It loads by itself in about 6 seconds, with no restart. The console and online admins are told how many teams it loaded.
+- Before a changed file takes over, what the server had is copied to `backups/data-<date>-before-edit.yml`.
+- A broken file, or one with no teams when the tournament has teams, is not used. The server keeps its own data and puts your version in `backups/rejected-<date>.yml`.
+- If `data.yml` couldn't be read when the server started, fixing the file now loads it without a restart.
+- `/smp save` says so when it didn't save.
+- No settings or saved data change.
+
 ## 3.10.0 (2026-12-26)
 
 - **New event: Gladiator.** Arena fights for credits, 1v1 up to 4v4, with `/gladiator` (or `/glad`). S tier only fights S tier, and A to D can be mixed.
