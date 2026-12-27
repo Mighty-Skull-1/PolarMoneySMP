@@ -10,6 +10,12 @@ Check which version a server is running with `/smp version` (it's also shown in 
 
 ---
 
+## 3.11.1 (2026-12-27)
+
+- **The tab list is sorted by rank now:** Owners at the top, then Admins, then Subs, then players (still grouped by team). Before, it was only sorted by team and name.
+- A Sub who is filling in for someone is listed with that team.
+- It updates by itself within a second when you change someone's rank or team. No settings or saved data change.
+
 ## 3.11.0 (2026-12-26)
 
 - **New: temp subs.** When someone can't play for a day, use `/team tempsub <player away> <sub>`. The sub takes their exact spot (team, tier, credits, kills and deaths, plus captain and purse if they're the captain), and the player gets it back **by themselves** when the day ends, with everything the sub earned.

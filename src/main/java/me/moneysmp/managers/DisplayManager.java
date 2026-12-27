@@ -67,10 +67,52 @@ public class DisplayManager {
         }
         String tabName = rankPrefix + tier.getPrefix(team != null ? team.getColorCode() : null) + " " + teamDisplay + " " + isCaptainHighlight + teamColor + player.getName();
         player.setPlayerListName(tabName);
+        setListOrder(player, listOrder(player.getUniqueId(), team));
 
         player.setPlayerListHeader("§6§l★ POLAR MONEY SMP ★\n§7Phase: " + phaseManager.getCurrentPhase().getDisplayName() + "\n");
         player.setPlayerListFooter("\n§eOnline Players: §f" + Bukkit.getOnlinePlayers().size()
                 + "\n§7Live standings: §b" + websiteDisplay() + "\n");
+    }
+
+    /**
+     * Where a player goes in the tab list, highest first: Owners, Admins, Subs, players on a team, everyone else.
+     * Players with the same number stay sorted by team, then by name. A Sub who is filling in counts as a team player.
+     */
+    int listOrder(UUID uuid, Team team) {
+        me.moneysmp.models.Rank rank = plugin instanceof me.moneysmp.MoneySMP smp && smp.getRankManager() != null
+                ? smp.getRankManager().getRank(uuid) : me.moneysmp.models.Rank.NONE;
+        if (rank == me.moneysmp.models.Rank.OWNER) return 40;
+        if (rank == me.moneysmp.models.Rank.ADMIN) return 30;
+        if (rank == me.moneysmp.models.Rank.SUB && team == null) return 20;
+        return team != null ? 10 : 0;
+    }
+
+    private static java.lang.reflect.Method getOrder, setOrder;
+    private static boolean orderChecked = false;
+
+    /** Tab list order needs Minecraft 1.21.2 or newer. On older servers the list just stays sorted by team and name. */
+    private void setListOrder(Player player, int order) {
+        try {
+            if (!orderChecked) {
+                orderChecked = true;
+                getOrder = findMethod(player, "getPlayerListOrder");
+                setOrder = findMethod(player, "setPlayerListOrder", int.class);
+            }
+            if (getOrder == null || setOrder == null) return;
+            // This runs every second, so only send it when it has changed.
+            if (((Number) getOrder.invoke(player)).intValue() != order) setOrder.invoke(player, order);
+        } catch (Exception e) {
+            setOrder = null;
+            plugin.getLogger().warning("Could not sort the tab list by rank: " + e);
+        }
+    }
+
+    private static java.lang.reflect.Method findMethod(Player player, String name, Class<?>... args) {
+        try { return Player.class.getMethod(name, args); } catch (NoSuchMethodException ignored) {}
+        for (Class<?> c : player.getClass().getInterfaces()) {
+            try { return c.getMethod(name, args); } catch (NoSuchMethodException ignored) {}
+        }
+        return null;
     }
 
     /** Website address from config.yml (website-url), shown without https:// to keep it short. */

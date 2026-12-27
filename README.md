@@ -218,6 +218,8 @@ After running tests, you can completely reset everything to the beginning:
   - `data.yml` wiped fresh (staff ranks and saved player names are kept).
 
 ### Ranks (Owner / Admin / Sub)
+The tab list shows Owners first, then Admins, then Subs, then players by team.
+
 Set with **`/rank set <player> owner|admin|sub|none`** (see everyone with `/rank list`). Only **server operators and the console** can use `/rank` - not Admins, not Owners. Works for offline players and players who have never joined. Ranks are saved by UUID in `data.yml`.
 
 | Rank | Shown as | Can do |
