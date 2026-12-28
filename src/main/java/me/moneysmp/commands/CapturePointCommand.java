@@ -38,6 +38,21 @@ public class CapturePointCommand implements CommandExecutor {
                 String err = cp.openPoint(args[1]);
                 if (err != null) sender.sendMessage("§c" + err);
             }
+            case "timer", "countdown" -> {
+                if (args.length < 2) {
+                    int now = cp.unlockSeconds();
+                    sender.sendMessage("§b[Capture] §7Points unlock §e" + (now == 0 ? "straight away" : minutes(now) + " after they open") + "§7. Change it: §e/cp timer <minutes> §7(0 = off)");
+                    return true;
+                }
+                double mins;
+                try { mins = Double.parseDouble(args[1]); } catch (NumberFormatException e) { mins = -1; }
+                if (!(mins >= 0 && mins <= 60)) { sender.sendMessage("§cUse a number of minutes from 0 to 60, e.g. /cp timer 3"); return true; }
+                int secs = (int) Math.round(mins * 60);
+                cp.setUnlockSeconds(secs);
+                sender.sendMessage(secs == 0 ? "§a[Capture] Countdown is off: points can be captured as soon as they open."
+                        : "§a[Capture] New points will unlock §f" + minutes(secs) + " §aafter they open.");
+                if (cp.isRunning()) sender.sendMessage("§7Points that are already open keep the time they started with.");
+            }
             case "stopday", "stop" -> {
                 cp.stopDay(true);
                 sender.sendMessage("§a[Capture] All points closed (no rewards for unfinished points).");
@@ -48,10 +63,16 @@ public class CapturePointCommand implements CommandExecutor {
                 sender.sendMessage("§e/cp startday §7- open today's 5 random points, 2 at a time");
                 sender.sendMessage("§e/cp list §7- saved points and today's progress");
                 sender.sendMessage("§e/cp open <name> §7- open one specific point now");
+                sender.sendMessage("§e/cp timer <minutes> §7- how long a point stays locked after it opens (now " + (cp.unlockSeconds() == 0 ? "off" : minutes(cp.unlockSeconds())) + ")");
                 sender.sendMessage("§e/cp stopday §7- close everything");
                 sender.sendMessage("§e/cp remove <name> §7- delete a saved point");
             }
         }
         return true;
+    }
+
+    private static String minutes(int secs) {
+        if (secs % 60 == 0) return secs / 60 + (secs == 60 ? " minute" : " minutes");
+        return secs < 60 ? secs + " seconds" : secs / 60 + ":" + String.format("%02d", secs % 60) + " minutes";
     }
 }

@@ -77,7 +77,9 @@ public class MoneySMPTabCompleter implements TabCompleter {
             }
         } else if (command.getName().equalsIgnoreCase("cp")) {
             if (args.length == 1) {
-                candidates.addAll(Arrays.asList("set", "startday", "list", "open", "stopday", "remove"));
+                candidates.addAll(Arrays.asList("set", "startday", "list", "open", "timer", "stopday", "remove"));
+            } else if (args.length == 2 && args[0].equalsIgnoreCase("timer")) {
+                candidates.addAll(Arrays.asList("3", "5", "0"));
             } else if (args.length == 2 && (args[0].equalsIgnoreCase("open") || args[0].equalsIgnoreCase("remove") || args[0].equalsIgnoreCase("set"))
                     && org.bukkit.Bukkit.getPluginManager().getPlugin("WillyMoneySMP") instanceof me.moneysmp.MoneySMP smp && smp.getCapturePointManager() != null) {
                 candidates.addAll(smp.getCapturePointManager().pointNames());

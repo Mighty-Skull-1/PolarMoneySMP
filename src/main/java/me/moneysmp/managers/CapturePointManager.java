@@ -18,12 +18,14 @@ import java.util.*;
  * - Up to 8 fixed points are saved with /cp set <name>.
  * - /cp startday picks 5 at random (capture-points.per-day). Only 2 are open at once (max-active);
  *   when one is captured the next one opens, until the day's points are all done.
+ * - A point is LOCKED for the first 5 minutes after it opens (unlock-seconds). Everyone is told where it is and sees
+ *   the countdown, but nobody can capture it yet, so the teams further away have time to get there.
  * - One 12-minute timer inside a 16x16 square zone. It starts the first time a team has the most players inside,
- *   and from then on it only counts UP - it never drains or resets.
+ *   and from then on it only counts UP - it never drains or resets. It PAUSES while nobody is inside.
  * - The team with the MOST players inside is the holder. If another team takes the majority, they take over
  *   the point and the timer carries on from where it was.
- * - Nobody inside or a tie keeps the timer running for the current holder (pause-when-empty /
- *   pause-when-contested can freeze it instead).
+ * - A tie keeps the timer running for the current holder (pause-when-contested can freeze it instead).
+ *   pause-when-empty: false would keep it running with nobody inside too, like before 3.13.0.
  * - When the timer reaches 12:00 the holder captures it. If it's tied at that moment it goes to OVERTIME
  *   until one team has the most players.
  * - More of the holding team's players inside = faster: each extra player adds speed-per-extra-player
@@ -38,10 +40,12 @@ public class CapturePointManager {
     private static class Point {
         final String name;
         final Location center;
+        int locked = 0;            // seconds until anybody can start capturing it
         String owner = null;       // team name (lower case) making progress
         double progress = 0;       // seconds of progress at normal speed (out of capture-seconds)
         double speed = 1;          // how fast the timer is running right now (more teammates inside = faster)
         boolean contested = false;
+        boolean paused = false;    // timer is standing still (nobody inside)
         BossBar bar;
         Point(String name, Location center) { this.name = name; this.center = center; }
     }
@@ -63,6 +67,13 @@ public class CapturePointManager {
     private double half() { return Math.max(2, plugin.getConfig().getInt("capture-points.size", 16)) / 2.0; }
     /** One continuous capture timer (default 12 minutes). */
     private int total() { return Math.max(10, plugin.getConfig().getInt("capture-points.capture-seconds", 720)); }
+    /** Seconds a point stays locked after it opens (default 5 minutes, 0 = can be captured straight away). */
+    public int unlockSeconds() { return Math.max(0, plugin.getConfig().getInt("capture-points.unlock-seconds", 300)); }
+    /** Changes the countdown for points that open from now on. Ones that are already counting down keep their time. */
+    public void setUnlockSeconds(int seconds) {
+        plugin.getConfig().set("capture-points.unlock-seconds", Math.max(0, seconds));
+        plugin.saveConfig();
+    }
     private int reward() { return plugin.getConfig().getInt("capture-points.reward", 75); }
     private int perDay() { return Math.max(1, plugin.getConfig().getInt("capture-points.per-day", 5)); }
     private int maxActive() { return Math.max(1, plugin.getConfig().getInt("capture-points.max-active", 2)); }
@@ -70,7 +81,7 @@ public class CapturePointManager {
     private double maxSpeed() { return Math.max(1, plugin.getConfig().getDouble("capture-points.max-speed", 3.0)); }
     /** Real seconds left at the point's current speed. */
     private int secondsLeft(Point p) { return (int) Math.ceil(Math.max(0, total() - p.progress) / Math.max(1, p.speed)); }
-    private boolean pauseWhenEmpty() { return plugin.getConfig().getBoolean("capture-points.pause-when-empty", false); }
+    private boolean pauseWhenEmpty() { return plugin.getConfig().getBoolean("capture-points.pause-when-empty", true); }
     private boolean pauseWhenContested() { return plugin.getConfig().getBoolean("capture-points.pause-when-contested", false); }
 
     public boolean isRunning() { return !active.isEmpty(); }
@@ -160,11 +171,22 @@ public class CapturePointManager {
 
     private void open(String name, Location loc) {
         Point p = new Point(name, loc);
+        p.locked = unlockSeconds();
         p.bar = Bukkit.createBossBar("", BarColor.WHITE, BarStyle.SEGMENTED_10);
         for (Player pl : Bukkit.getOnlinePlayers()) p.bar.addPlayer(pl);
         active.put(name, p);
         updateBar(p);
-        Bukkit.broadcastMessage("§b§l[CAPTURE POINT OPEN] §f" + pretty(name) + " §7at §e" + loc.getBlockX() + ", " + loc.getBlockY() + ", " + loc.getBlockZ()
+        if (p.locked > 0) {
+            Bukkit.broadcastMessage("§b§l[CAPTURE POINT] §f" + pretty(name) + " §7at " + coords(p) + " §7unlocks in §e" + fmt(p.locked)
+                    + "§7! Get there now - nobody can capture it until then.");
+            for (Player pl : Bukkit.getOnlinePlayers()) pl.playSound(pl.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 1f, 0.8f);
+        } else announceOpen(p);
+    }
+
+    private static String coords(Point p) { return "§e" + p.center.getBlockX() + ", " + p.center.getBlockY() + ", " + p.center.getBlockZ(); }
+
+    private void announceOpen(Point p) {
+        Bukkit.broadcastMessage("§b§l[CAPTURE POINT OPEN] §f" + pretty(p.name) + " §7at " + coords(p)
                 + " §7- hold the " + (int) (half() * 2) + "x" + (int) (half() * 2) + " zone with the most players for §e" + fmt(total()) + " §7to capture it.");
     }
 
@@ -180,7 +202,23 @@ public class CapturePointManager {
         }
     }
 
+    /** The countdown before a point can be captured. Returns true while it's still locked. */
+    private boolean tickLock(Point p) {
+        if (p.locked <= 0) return false;
+        p.locked--;
+        if (p.locked == 0) {
+            announceOpen(p);
+            for (Player pl : Bukkit.getOnlinePlayers()) pl.playSound(pl.getLocation(), Sound.EVENT_RAID_HORN, 1f, 1.2f);
+        } else if (p.locked == 60 || p.locked == 10) {
+            Bukkit.broadcastMessage("§b[Capture] §f" + pretty(p.name) + " §7at " + coords(p) + " §7unlocks in §e"
+                    + (p.locked == 60 ? "1 minute" : p.locked + " seconds") + "§7!");
+        }
+        updateBar(p);
+        return true;
+    }
+
     private void tickPoint(Point p) {
+        if (tickLock(p)) return;
         Map<String, Integer> counts = new HashMap<>();
         double h = half();
         for (Player pl : p.center.getWorld().getPlayers()) {
@@ -215,8 +253,8 @@ public class CapturePointManager {
         }
         if (p.owner == null) { updateBar(p); return; }   // nobody has started it yet
 
-        // Once started, the timer only goes up.
-        boolean paused = (empty && pauseWhenEmpty()) || (p.contested && pauseWhenContested());
+        // Once started, the timer only goes up. It stands still while nobody is on the point.
+        boolean paused = p.paused = (empty && pauseWhenEmpty()) || (p.contested && pauseWhenContested());
         // Speed: only while one team holds the majority, more of their players inside = faster.
         int holders = (single && leader.equals(p.owner)) ? counts.getOrDefault(leader, 1) : 1;
         p.speed = Math.min(maxSpeed(), 1 + speedPerExtra() * Math.max(0, holders - 1));
@@ -252,7 +290,11 @@ public class CapturePointManager {
         String where = "§7(" + p.center.getBlockX() + ", " + p.center.getBlockZ() + ")";
         String title;
         double prog;
-        if (t == null) {
+        if (p.locked > 0) {
+            title = "§f⚑ " + pretty(p.name) + " " + where + " §8| §c§lLOCKED §7- unlocks in §e" + fmt(p.locked);
+            prog = p.locked / (double) Math.max(p.locked, unlockSeconds());
+            p.bar.setColor(BarColor.WHITE);
+        } else if (t == null) {
             title = "§f⚑ " + pretty(p.name) + " " + where + " §8| §7Neutral - stand on it with the most players";
             prog = 0;
             p.bar.setColor(BarColor.WHITE);
@@ -260,7 +302,7 @@ public class CapturePointManager {
             int left = p.progress >= total() ? 0 : Math.max(1, secondsLeft(p));
             prog = p.progress / (double) total();
             title = "§f⚑ " + pretty(p.name) + " " + where + " §8| " + t.getColorCode() + t.getName() + " "
-                    + (left == 0 ? "§c§lOVERTIME §7- break the tie!" : "§6CAPTURING §f" + fmt(left))
+                    + (left == 0 ? "§c§lOVERTIME §7- break the tie!" : (p.paused ? "§e§lPAUSED §f" + fmt(left) + (p.contested ? "" : " §7- nobody is on it") : "§6CAPTURING §f" + fmt(left)))
                     + (left > 0 && p.speed > 1.001 ? " §a⚡x" + (p.speed == Math.floor(p.speed) ? String.valueOf((int) p.speed) : String.format(java.util.Locale.ROOT, "%.1f", p.speed)) : "")
                     + (p.contested && left > 0 ? " §c§lCONTESTED" : "");
             p.bar.setColor(barColor(t.getName()));
@@ -274,7 +316,7 @@ public class CapturePointManager {
         World w = p.center.getWorld();
         double h = half();
         Team t = p.owner == null ? null : teamManager.getTeamByName(p.owner);
-        Color c = t == null ? Color.WHITE : dyeColor(t.getName());
+        Color c = p.locked > 0 ? Color.GRAY : t == null ? Color.WHITE : dyeColor(t.getName());
         Particle.DustOptions dust = new Particle.DustOptions(c, 1.6f);
         double y0 = p.center.getY() + 0.3;
         for (double d = -h; d <= h; d += 1.0) {   // square outline
@@ -295,6 +337,7 @@ public class CapturePointManager {
         for (Point p : active.values()) {
             out.set("active." + p.name + ".owner", p.owner);
             out.set("active." + p.name + ".progress", p.progress);
+            out.set("active." + p.name + ".locked", p.locked);
         }
     }
 
@@ -314,6 +357,7 @@ public class CapturePointManager {
                 Point p = new Point(name, loc);
                 p.owner = act.getString(name + ".owner");
                 p.progress = act.getDouble(name + ".progress");
+                p.locked = Math.max(0, act.getInt(name + ".locked"));
                 p.bar = Bukkit.createBossBar("", BarColor.WHITE, BarStyle.SEGMENTED_10);
                 active.put(name, p);
                 updateBar(p);
@@ -337,9 +381,10 @@ public class CapturePointManager {
         for (Map.Entry<String, Location> e : saved.entrySet()) {
             Location l = e.getValue();
             Point p = active.get(e.getKey());
-            String status = p != null ? "§aOPEN" : todayQueue.contains(e.getKey()) ? "§equeued" : "§7closed";
+            String status = p != null && p.locked > 0 ? "§cLOCKED §7(" + fmt(p.locked) + " left)" : p != null ? "§aOPEN" : todayQueue.contains(e.getKey()) ? "§equeued" : "§7closed";
             s.sendMessage("  §f" + pretty(e.getKey()) + " §7(" + l.getBlockX() + ", " + l.getBlockY() + ", " + l.getBlockZ() + ") " + status);
         }
+        s.sendMessage("§7Countdown before a point can be captured: §e" + (unlockSeconds() == 0 ? "off" : fmt(unlockSeconds())) + " §7(change it with /cp timer <minutes>)");
         if (plannedToday > 0) s.sendMessage("§7Today: §e" + capturedToday + "/" + plannedToday + " §7captured, §e" + todayQueue.size() + " §7still to open.");
     }
 

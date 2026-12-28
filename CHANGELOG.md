@@ -10,6 +10,16 @@ Check which version a server is running with `/smp version` (it's also shown in 
 
 ---
 
+## 3.13.0 (2026-12-28)
+
+- **Capture points are locked for the first 5 minutes after they open.** Everyone is told where the point is and sees the countdown, but nobody can capture it yet, so a team that's already nearby has no head start.
+- The boss bar shows **LOCKED** with the time left. Chat reminds everyone at 1 minute and 10 seconds, and a horn plays when it unlocks.
+- Every point gets its own countdown, including the next one that opens after a capture.
+- New command: `/cp timer <minutes>` changes the countdown in game, no restart needed (for example `/cp timer 3`, or `/cp timer 0` to turn it off). Same as `capture-points.unlock-seconds` in config.yml.
+- **The capture timer pauses while nobody is standing on the point.** It never goes down: it carries on from the same time when someone steps back on. The boss bar says **PAUSED**. Teams have to stay and hold it now, not touch it and leave.
+- The pause is switched on automatically when you update (`capture-points.pause-when-empty: true`). No other setting changes.
+- The 12-minute capture timer, the zone, the speed-up and the 75 credits are the same as before.
+
 ## 3.12.0 (2026-12-28)
 
 - **Dying to another team costs credits now.** The player who dies loses the same amount the kill is worth: S 30, A 25, B 20, C 15, D 10. The killer still gets their credits like before.
