@@ -13,6 +13,8 @@ rewards:
   tier-b-kill: 20
   tier-c-kill: 15
   tier-d-kill: 10
+  # A player killed by another team loses the same amount the kill is worth (never below 0). false = only the killer's credits change
+  lose-credits-on-death: true
   # Team Deathmatch (/ffa or /tdm) placings: placed by when each team is wiped out, last team standing = 1st
   ffa:
     1st: 125

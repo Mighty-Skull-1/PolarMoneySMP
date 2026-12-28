@@ -145,10 +145,25 @@ public class KillEventListener implements Listener {
             rewardPoints = plugin != null ? plugin.getConfig().getInt("rewards.tier-d-kill", 10) : 10;
         }
 
+        takeDeathCredits(victim, killer, rewardPoints); // the tier amount, without the deathmatch extra
         rewardPoints += tdmExtra; // Team Deathmatch: +20 per kill, +20 more on the glowing bounty tier
         creditManager.addGameCredits(killer.getUniqueId(), rewardPoints);
         killer.sendMessage("§a+" + rewardPoints + " Game Credits for killing " + victim.getName() + " (" + victimTier.name() + " Tier)"
                 + (tdmBounty ? " §6§l[BOUNTY]" : tdmExtra > 0 ? " §c[DEATHMATCH]" : "") + "§a!");
+    }
+
+    /**
+     * Being killed by another team costs the same credits as the kill is worth (S 30, A 25, B 20, C 15, D 10).
+     * Never goes below 0. Dying to mobs, falls or teammates never gets here, so it costs nothing.
+     */
+    private void takeDeathCredits(Player victim, Player killer, int amount) {
+        if (amount <= 0 || (plugin != null && !plugin.getConfig().getBoolean("rewards.lose-credits-on-death", true))) return;
+        int has = creditManager.getGameCredits(victim.getUniqueId());
+        int lost = Math.min(amount, Math.max(0, has));
+        if (lost > 0) creditManager.setGameCredits(victim.getUniqueId(), has - lost);
+        victim.sendMessage(lost > 0
+                ? "§c-" + lost + " Game Credits: you were killed by " + killer.getName() + ". §7You have " + (has - lost) + " left."
+                : "§7You were killed by " + killer.getName() + ", but you have no Game Credits left to lose.");
     }
 
     /** Eliminated players stay out even if they log out and back in. */

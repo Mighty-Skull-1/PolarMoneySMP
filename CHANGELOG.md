@@ -10,6 +10,13 @@ Check which version a server is running with `/smp version` (it's also shown in 
 
 ---
 
+## 3.12.0 (2026-12-28)
+
+- **Dying to another team costs credits now.** The player who dies loses the same amount the kill is worth: S 30, A 25, B 20, C 15, D 10. The killer still gets their credits like before.
+- It never goes below 0, and dying to mobs, falls, lava or a teammate costs nothing. Gladiator fights don't count either.
+- In the Team Deathmatch, the extra kill money (+20 / bounty) goes to the killer only. The player who dies loses just their tier amount.
+- Turn it off with `rewards.lose-credits-on-death: false` in config.yml. Saved credits, teams and kills don't change when you update.
+
 ## 3.11.1 (2026-12-27)
 
 - **The tab list is sorted by rank now:** Owners at the top, then Admins, then Subs, then players (still grouped by team). Before, it was only sorted by team and name.

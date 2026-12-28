@@ -58,10 +58,12 @@ The global game phase is controlled by server admins via `/smp phase <phase>` or
 - **PvP Status**: Full player combat enabled. Friendly fire remains blocked between teammates.
 - **Respawn Mechanics**: Normal respawning is active (no permadeath). Players keep playing in survival upon death.
 - **Kill Credit Rewards**:
-  - **Captain Kill**: `+25 Game Credits`
-  - **Tier A Kill**: `+15 Game Credits`
-  - **Tier B Kill**: `+10 Game Credits`
-  - **Tier C Kill**: `+10 Game Credits`
+  - **Tier S (Captain) Kill**: `+30 Game Credits`
+  - **Tier A Kill**: `+25 Game Credits`
+  - **Tier B Kill**: `+20 Game Credits`
+  - **Tier C Kill**: `+15 Game Credits`
+  - **Tier D Kill**: `+10 Game Credits`
+- **Dying to another team** costs the player who died the same amount (never below 0). Mobs, falls and teammates cost nothing.
 
 ### 4. Final Fight: Team Deathmatch (`/tdm start` or `/ffa start`)
 - This is the finale. `/tdm start` switches to the Finale phase. When it ends (last team standing, or `/tdm end`), placings are paid and the team with the most Game Credits wins the tournament.
