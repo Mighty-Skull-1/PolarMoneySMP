@@ -106,7 +106,7 @@ public class EventManager {
         addTask("Wear Full Leather", Material.LEATHER_CHESTPLATE);
         addTask("Kill a Ghast", Material.GHAST_TEAR);
         addTask("Collect a Breeze Rod", Material.BREEZE_ROD);
-        addTask("Get a Trident", Material.TRIDENT);
+        addTask("Water Clutch: Build Height to Bedrock", Material.WATER_BUCKET);
         addTask("Kill an Elder Guardian", Material.PRISMARINE_SHARD);
         addTask("Find an Ancient City", Material.SCULK_CATALYST);
         addTask("Kill a Witch", Material.CAULDRON);
@@ -331,7 +331,7 @@ public class EventManager {
             case "Wear Full Leather": return "Wear all 4 pieces of leather armor";
             case "Kill a Ghast": return "Kill a Ghast in the Nether";
             case "Collect a Breeze Rod": return "Get a Breeze Rod from a Breeze (Trial Chambers)";
-            case "Get a Trident": return "Get a Trident (drowned drop)";
+            case "Water Clutch: Build Height to Bedrock": return "Fall from build height (y 320) to bedrock and save yourself with your own water bucket";
             case "Kill an Elder Guardian": return "Kill an Elder Guardian in an Ocean Monument";
             case "Find an Ancient City": return "Stand inside an Ancient City or open one of its chests";
             case "Kill a Witch": return "Kill a Witch";

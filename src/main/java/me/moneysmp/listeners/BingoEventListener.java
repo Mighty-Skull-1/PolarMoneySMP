@@ -80,7 +80,6 @@ public class BingoEventListener implements Listener {
             else if (n.startsWith("MUSIC_DISC_")) out.add("Get a Music Disc");
             else if (n.endsWith("_ARMOR_TRIM_SMITHING_TEMPLATE")) out.add("Find an Armor Trim");
             else if (m == Material.BREEZE_ROD) out.add("Collect a Breeze Rod");
-            else if (m == Material.TRIDENT) out.add("Get a Trident");
             else if (m == Material.DIAMOND_SWORD && !it.getEnchantments().isEmpty()) out.add("Enchant a Diamond Sword");
         }
         if (is(inv.getHelmet(), Material.LEATHER_HELMET) && is(inv.getChestplate(), Material.LEATHER_CHESTPLATE)
@@ -158,6 +157,52 @@ public class BingoEventListener implements Listener {
             if (key.contains("ancient_city")) claim(p, "Find an Ancient City");
         }
     }
+
+    // ------------------------------------------------------------ water bucket clutch, build height to bedrock
+    private static final String CLUTCH = "Water Clutch: Build Height to Bedrock";
+
+    private static class Fall { double top; long bucketAt = 0; Fall(double top) { this.top = top; } }
+
+    /** How high each player's current fall started. Landing, water, ladders, elytra and teleports start it again. */
+    private final java.util.Map<java.util.UUID, Fall> falls = new java.util.HashMap<>();
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onClutchBucket(PlayerBucketEmptyEvent e) {
+        if (!eventManager.isBingoActive() || e.getBucket() != Material.WATER_BUCKET) return;
+        Fall f = falls.get(e.getPlayer().getUniqueId());
+        if (f != null) f.bucketAt = System.currentTimeMillis();
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onClutchMove(PlayerMoveEvent e) {
+        if (!eventManager.isBingoActive()) { if (!falls.isEmpty()) falls.clear(); return; }
+        Location to = e.getTo();
+        if (to.getY() == e.getFrom().getY()) return;   // only up and down matters
+        Player p = e.getPlayer();
+        java.util.UUID id = p.getUniqueId();
+        if (to.getWorld().getEnvironment() != org.bukkit.World.Environment.NORMAL
+                || p.getGameMode() == GameMode.CREATIVE || p.getGameMode() == GameMode.SPECTATOR
+                || p.isFlying() || p.isGliding() || p.isRiptiding() || p.isInsideVehicle()
+                || p.hasPotionEffect(PotionEffectType.SLOW_FALLING) || p.hasPotionEffect(PotionEffectType.LEVITATION)) {
+            falls.remove(id);
+            return;
+        }
+        double y = to.getY();
+        Fall f = falls.get(id);
+        Material at = to.getBlock().getType();
+        if (at == Material.WATER || p.isInWater()) {
+            // y 320 is standing on the highest block you can place; bedrock is the bottom 5 layers.
+            if (f != null && !p.isDead() && System.currentTimeMillis() - f.bucketAt < 3000
+                    && f.top >= to.getWorld().getMaxHeight() - 0.01 && y <= to.getWorld().getMinHeight() + 5.01) claim(p, CLUTCH);
+            falls.remove(id);
+        } else if (f == null || ((org.bukkit.entity.Entity) p).isOnGround() || p.isClimbing() || at == Material.COBWEB) {
+            falls.put(id, new Fall(y));
+        } else if (y > f.top) f.top = y;
+    }
+
+    @EventHandler public void onClutchTeleport(PlayerTeleportEvent e) { falls.remove(e.getPlayer().getUniqueId()); }
+    @EventHandler public void onClutchRespawn(PlayerRespawnEvent e) { falls.remove(e.getPlayer().getUniqueId()); }
+    @EventHandler public void onClutchQuit(PlayerQuitEvent e) { falls.remove(e.getPlayer().getUniqueId()); }
 
     @EventHandler
     public void onEnchant(EnchantItemEvent e) {

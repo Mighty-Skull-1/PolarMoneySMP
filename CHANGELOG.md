@@ -10,6 +10,11 @@ Check which version a server is running with `/smp version` (it's also shown in 
 
 ---
 
+## 3.13.1 (2026-12-29)
+
+- **Bingo: "Get a Trident" is now a water bucket clutch from build height to bedrock**, because tridents are banned. It's detected automatically: start on the highest block you can place (y 320), fall to the bedrock layers in one go, and land in water from your own bucket.
+- Water that was already there, elytra, slow falling, ladders and teleports don't count.
+
 ## 3.13.0 (2026-12-28)
 
 - **Capture points are locked for the first 5 minutes after they open.** Everyone is told where the point is and sees the countdown, but nobody can capture it yet, so a team that's already nearby has no head start.
