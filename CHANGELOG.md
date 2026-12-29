@@ -10,6 +10,13 @@ Check which version a server is running with `/smp version` (it's also shown in 
 
 ---
 
+## 3.14.0 (2026-12-29)
+
+- **Capture points are contested until one team is left.** While two or more teams are in the zone the timer is frozen, even if one team has more players. It never goes down.
+- The last team left in the zone takes the point, and the timer carries on from the same time. The boss bar says **CONTESTED** with the frozen time.
+- Two teams arriving at a fresh point have to fight for it before anyone can start the timer.
+- `capture-points.contested-until-one-team: false` brings the old "most players" rule back. Nothing else changes.
+
 ## 3.13.1 (2026-12-29)
 
 - **Bingo: "Get a Trident" is now a water bucket clutch from build height to bedrock**, because tridents are banned. It's detected automatically: start on the highest block you can place (y 320), fall to the bedrock layers in one go, and land in water from your own bucket.

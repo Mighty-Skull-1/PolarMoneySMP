@@ -22,9 +22,9 @@ import java.util.*;
  *   the countdown, but nobody can capture it yet, so the teams further away have time to get there.
  * - One 12-minute timer inside a 16x16 square zone. It starts the first time a team has the most players inside,
  *   and from then on it only counts UP - it never drains or resets. It PAUSES while nobody is inside.
- * - The team with the MOST players inside is the holder. If another team takes the majority, they take over
- *   the point and the timer carries on from where it was.
- * - A tie keeps the timer running for the current holder (pause-when-contested can freeze it instead).
+ * - CONTESTED: while two or more teams are inside, the timer is frozen, whoever has more players. The last team left
+ *   inside takes the point and the timer carries on from where it was.
+ *   contested-until-one-team: false brings back the old rule (most players holds it, a tie doesn't stop the timer).
  *   pause-when-empty: false would keep it running with nobody inside too, like before 3.13.0.
  * - When the timer reaches 12:00 the holder captures it. If it's tied at that moment it goes to OVERTIME
  *   until one team has the most players.
@@ -236,7 +236,9 @@ public class CapturePointManager {
             if (e.getValue() > best) { best = e.getValue(); leader = e.getKey(); tie = false; }
             else if (e.getValue() == best) tie = true;
         }
-        p.contested = tie && best > 0;
+        // Two teams inside = contested until only one is left, no matter who has more players.
+        boolean oneTeamOnly = plugin.getConfig().getBoolean("capture-points.contested-until-one-team", true);
+        p.contested = oneTeamOnly ? counts.size() > 1 : tie && best > 0;
         boolean empty = best == 0;
         boolean single = leader != null && !p.contested;   // exactly one team has the most players
 
@@ -254,7 +256,7 @@ public class CapturePointManager {
         if (p.owner == null) { updateBar(p); return; }   // nobody has started it yet
 
         // Once started, the timer only goes up. It stands still while nobody is on the point.
-        boolean paused = p.paused = (empty && pauseWhenEmpty()) || (p.contested && pauseWhenContested());
+        boolean paused = p.paused = (empty && pauseWhenEmpty()) || (p.contested && (oneTeamOnly || pauseWhenContested()));
         // Speed: only while one team holds the majority, more of their players inside = faster.
         int holders = (single && leader.equals(p.owner)) ? counts.getOrDefault(leader, 1) : 1;
         p.speed = Math.min(maxSpeed(), 1 + speedPerExtra() * Math.max(0, holders - 1));
@@ -295,16 +297,16 @@ public class CapturePointManager {
             prog = p.locked / (double) Math.max(p.locked, unlockSeconds());
             p.bar.setColor(BarColor.WHITE);
         } else if (t == null) {
-            title = "§f⚑ " + pretty(p.name) + " " + where + " §8| §7Neutral - stand on it with the most players";
+            title = "§f⚑ " + pretty(p.name) + " " + where + " §8| " + (p.contested ? "§c§lCONTESTED §7- clear the other team off" : "§7Neutral - stand on it to start capturing");
             prog = 0;
             p.bar.setColor(BarColor.WHITE);
         } else {
             int left = p.progress >= total() ? 0 : Math.max(1, secondsLeft(p));
             prog = p.progress / (double) total();
             title = "§f⚑ " + pretty(p.name) + " " + where + " §8| " + t.getColorCode() + t.getName() + " "
-                    + (left == 0 ? "§c§lOVERTIME §7- break the tie!" : (p.paused ? "§e§lPAUSED §f" + fmt(left) + (p.contested ? "" : " §7- nobody is on it") : "§6CAPTURING §f" + fmt(left)))
+                    + (left == 0 ? "§c§lOVERTIME §7- break the tie!" : (p.paused ? (p.contested ? "§c§lCONTESTED §7- frozen at §f" + fmt(left) : "§e§lPAUSED §f" + fmt(left) + " §7- nobody is on it") : "§6CAPTURING §f" + fmt(left)))
                     + (left > 0 && p.speed > 1.001 ? " §a⚡x" + (p.speed == Math.floor(p.speed) ? String.valueOf((int) p.speed) : String.format(java.util.Locale.ROOT, "%.1f", p.speed)) : "")
-                    + (p.contested && left > 0 ? " §c§lCONTESTED" : "");
+                    + (p.contested && !p.paused && left > 0 ? " §c§lCONTESTED" : "");
             p.bar.setColor(barColor(t.getName()));
         }
         p.bar.setTitle(title);
